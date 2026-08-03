@@ -1,0 +1,6 @@
+node_modules/
+tmp/
+*.log
+.DS_Store
+
+# theme.css 是 build 產物，但必須進版控 —— Obsidian 主題市集直接抓它。

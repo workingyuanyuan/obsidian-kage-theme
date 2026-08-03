@@ -1,0 +1,178 @@
+/* ─────────────────────────────────────────────────────────────
+   10-background.css — 背景四層、降階排程、頁型分級
+
+   結構自 kage-visual-kit impl/base.css `.bg-fixed` 移植，
+   錨定元素改為 Obsidian 的 .app-container。
+
+   三個容易靜默失效的地方：
+   ① 漸層水平半徑必須用 vw 不能用 %。% 無法與長度混入 min()，
+      而 background-image 只要含任何無效值就整條退回 none 且不報錯。
+   ② 顆粒層一律 normal 混合。在近黑底上 overlay 會把強度壓掉一個數量級。
+   ③ 基色與漏光必須在同一元素的 background stack，
+      background-blend-mode 才生效。
+   ───────────────────────────────────────────────────────────── */
+
+body {
+  --kage-leak-rgb: 255 114 29;
+
+  /* 漏光強度預設 C 閱讀型 —— 主題絕大多數畫面是筆記。
+     Style Settings 會覆寫這兩個值（Phase 9）。 */
+  --kage-leak-a: 10%;
+  --kage-leak-b: 8%;
+
+  /* 半徑上限。降階排程會依視窗寬覆寫。 */
+  --kage-leak-r-a: min(55vw, 900px);
+  --kage-leak-r-b: min(45vw, 760px);
+
+  --kage-grain-opacity: 0.10;
+  --kage-grain-size: 200px;
+}
+
+/* ── 降階排程 ──
+   依據：kit base.css 本有 @media (max-width: 1023px) 的 C 級降階，
+   此處補成完整級距。分級依據是「可用暗區的寬度」，而暗區寬度隨視窗變。
+   只看視窗寬度，不偵測介面狀態 —— 見 PLAN.md 決策 6。 */
+@media (max-width: 2600px) {
+  body {
+    --kage-leak-a: 7%;
+    --kage-leak-b: 5.5%;
+    --kage-leak-r-a: min(42vw, 760px);
+    --kage-leak-r-b: min(34vw, 620px);
+  }
+}
+@media (max-width: 1700px) {
+  body {
+    --kage-leak-a: 5%;
+    --kage-leak-b: 4%;
+    --kage-leak-r-a: min(34vw, 560px);
+    --kage-leak-r-b: min(28vw, 460px);
+  }
+}
+
+/* ── 第 1 層：繪製基色 ──
+   純黑是唯一該被繪製的深色。--kage-bg-global (#0d0d0d) 是疊完顆粒後
+   的目標值，拿它當底色會讓成品明度約為目標的 1.5 倍。
+   基色只畫在 body 這一處；其餘容器全部透明，讓漏光與顆粒透上來。
+
+   把這兩個變數設成純黑而非 transparent 是實測踩過的坑：Obsidian 的
+   .workspace-leaf 與 .view-content 會鋪滿整個窗格，塗上不透明黑就把
+   漏光與顆粒整片蓋掉，而且不會有任何錯誤訊息 —— 量出來是「乾淨的深色」
+   （實測全圖 mean 0.54，目標 12.8）。 */
+.theme-dark {
+  --background-primary: transparent;
+  --background-primary-alt: transparent;
+  --background-secondary: transparent;
+  --background-secondary-alt: transparent;
+}
+
+.theme-dark .app-container,
+.theme-dark .workspace,
+.theme-dark .workspace-split,
+.theme-dark .workspace-tabs,
+.theme-dark .workspace-leaf,
+.theme-dark .workspace-leaf-content,
+.theme-dark .view-content,
+.theme-dark .markdown-source-view,
+.theme-dark .markdown-reading-view,
+.theme-dark .markdown-preview-view,
+.theme-dark .cm-editor,
+.theme-dark .cm-scroller {
+  background-color: transparent;
+}
+
+.theme-dark body {
+  background-color: var(--kage-bg-base);
+}
+
+/* ── 第 2 層：暖色漏光 ──
+   視窗錨定（PLAN.md 決策 4）。錨在 .app-container 的 ::before，
+   它 inset:0 且不建立會擋住 fixed 的堆疊脈絡。
+   核心錨在畫面之外（104% / -6%），畫面內只看得到衰減尾端 ——
+   中央最暗、邊緣最亮，與相機暗角相反。 */
+.theme-dark .app-container::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: var(--kage-bg-base);
+  background-image:
+    radial-gradient(ellipse var(--kage-leak-r-a) 90% at 104% 50%,
+                    rgb(var(--kage-leak-rgb) / var(--kage-leak-a)) 0%,
+                    rgb(var(--kage-leak-rgb) / 0%) 100%),
+    radial-gradient(ellipse var(--kage-leak-r-b) 70% at -6% 88%,
+                    rgb(var(--kage-leak-rgb) / var(--kage-leak-b)) 0%,
+                    rgb(var(--kage-leak-rgb) / 0%) 100%);
+  background-blend-mode: screen;
+}
+
+/* ── 顆粒的 DPR 補償 ──
+   spec/material.md §1.3 把粒徑寫成「1–2 device px」，平鋪單元 200px 同屬
+   device px 的敘述。200 CSS px 的圖在 DPR 1.5 上被拉成 300 device px，
+   每個來源像素攤成 1.5 device px，瀏覽器的雙線性插值把高頻抹平 ——
+   實測 DPR 1.5 下顆粒 SD 從 7.65 掉到 4.40，跌出 6–14 的下限。
+   這正是 PLAN.md 風險 4 說「必須量，不能看」的那件事。
+
+   補償方式是把 CSS 尺寸壓成 200 ÷ DPR，讓一個來源像素對回一個 device px。
+   平鋪週期在 device px 上仍是 200，符合 §1.3；顆粒 opacity 不隨之改變
+   （§1.2 明文：顆粒強度不隨斷點改變）。 */
+@media (min-resolution: 1.25dppx) and (max-resolution: 1.49dppx) {
+  body { --kage-grain-size: 160px; }
+}
+@media (min-resolution: 1.5dppx) and (max-resolution: 1.74dppx) {
+  body { --kage-grain-size: 133.333px; }
+}
+@media (min-resolution: 1.75dppx) and (max-resolution: 1.99dppx) {
+  body { --kage-grain-size: 114.286px; }
+}
+@media (min-resolution: 2dppx) and (max-resolution: 2.49dppx) {
+  body { --kage-grain-size: 100px; }
+}
+@media (min-resolution: 2.5dppx) and (max-resolution: 2.99dppx) {
+  body { --kage-grain-size: 80px; }
+}
+@media (min-resolution: 3dppx) {
+  body { --kage-grain-size: 66.667px; }
+}
+
+/* ── 第 4 層：顆粒 ──
+   第 3 層（中央沉暗）不需要 —— 純色底的中央之所以最暗，
+   是因為漏光只存在於邊緣。
+   顆粒為靜態材質，不得加入閃爍、位移或任何動畫。 */
+.theme-dark .app-container::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--kage-grain-opacity);
+  background-image: var(--kage-grain-url);
+  background-size: var(--kage-grain-size) var(--kage-grain-size);
+}
+
+/* 前景必須坐在背景兩層之上。 */
+.theme-dark .horizontal-main-container,
+.theme-dark .status-bar,
+.theme-dark .titlebar {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── 頁型分級（PLAN.md 決策 9）尚未實作，原因記在此 ──
+
+   決策 4 選了視窗錨定：漏光畫在 .app-container::before，一個 fixed 元素。
+   決策 9 要的分級鉤子是 .workspace-leaf-content[data-type=...]，而 leaf 是
+   .app-container 的後代。在 leaf 上宣告 --kage-leak-a 無法往上影響祖先的
+   ::before —— CSS 自訂屬性只向下繼承。
+
+   先寫了那組 [data-type] 規則，量測時才發現它完全沒有效果：變數宣告在
+   永遠讀不到它的元素上，既不報錯也不生效。已移除，不留無效碼。
+
+   兩條路留給後續 phase 決定：
+   ① 分級層改畫在 leaf 自己的 ::before —— 但那是「窗格錨定」，
+      與決策 4 相矛盾，多窗格時每格各有一套漏光。
+   ② 由 JS 把作用中 leaf 的 data-type 反映到 body 上 —— 但主題不能帶 JS。
+   ③ 只用 :has() 讓 .app-container 反應作用中 leaf 的型別 ——
+      單窗格可行，多窗格時「哪一格說話」需要先定義。
+
+   Phase 0 的關卡只驗 C 級，故此處維持單一組 C 級漏光值。 */

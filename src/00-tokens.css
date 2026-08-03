@@ -1,0 +1,80 @@
+/* ─────────────────────────────────────────────────────────────
+   00-tokens.css — 色彩 token 與間距
+
+   45 個色彩 token 逐字移植自 kage-visual-kit spec/tokens.json，
+   它是唯一真相來源。此處不得增刪或改值。
+   ───────────────────────────────────────────────────────────── */
+
+body {
+  /* 強調色 */
+  --kage-accent-primary:          #a95d35;
+  --kage-accent-secondary:        #b55829;
+  --kage-accent-hover:            #db6f39;
+  --kage-accent-pressed:          #7c4120;
+
+  /* 背景。--kage-bg-base 是唯一該被繪製的深色；其餘是疊完顆粒後的
+     目標合成值，直接拿去當 background-color 會重複計算提亮量。 */
+  --kage-bg-base:                 #000000;
+  --kage-bg-global:               #0d0d0d;
+  --kage-bg-field-warm:           #0f0f0f;
+  --kage-bg-field-cool:           #0c0e0f;
+  --kage-bg-deep:                 #050505;
+  --kage-bg-overlay:              rgb(9 9 9 / 52%);
+
+  /* 漏光 */
+  --kage-leak-1:                  #1a1210;
+  --kage-leak-2:                  #26170f;
+  --kage-leak-3:                  #331c0f;
+  --kage-leak-4:                  #432513;
+  --kage-leak-core:               #683e1d;
+  --kage-leak-source:             rgb(255 114 29 / 24%);
+
+  --kage-tint-cool:               #111516;
+
+  /* 材質 */
+  --kage-grain:                   rgb(128 128 128 / 10%);
+  --kage-dust:                    #424242;
+  --kage-scratch:                 #56524d;
+  --kage-hairline:                rgb(238 228 213 / 11%);
+
+  /* 內容表面（非背景色，僅供有明確邊界的元件） */
+  --kage-surface-dark:            #29241e;
+  --kage-surface-dark-secondary:  #40362c;
+
+  --kage-paper-surface:           #e8dfcf;
+  --kage-paper-light:             #f0e8da;
+  --kage-paper-letter:            #d8c8aa;
+
+  /* 文字 */
+  --kage-text-on-dark:            #eee4d5;
+  --kage-text-muted-on-dark:      #bba893;
+  --kage-text-on-light:           #29241e;
+  --kage-text-muted-on-light:     #6f6559;
+
+  --kage-text-accent:             #a95d35;
+  --kage-text-accent-hover:       #db6f39;
+  --kage-text-emphasis:           #7c4120;
+  --kage-text-on-accent:          #f0e8da;
+
+  /* 邊框與互動 */
+  --kage-border-accent:           #a95d35;
+  --kage-border-on-dark:          rgb(238 228 213 / 32%);
+  --kage-border-on-light:         rgb(124 65 32 / 28%);
+
+  --kage-link:                    #a95d35;
+  --kage-link-hover:              #db6f39;
+  --kage-focus-ring:              #db6f39;
+  --kage-icon-accent:             #b55829;
+
+  /* 系統狀態 */
+  --kage-state-success:           #6b7350;
+  --kage-state-warning:           #9a7433;
+  --kage-state-error:             #9c4a3c;
+  --kage-state-info:              #5c6b78;
+
+  /* 間距 */
+  --kage-space-1: 4px;   --kage-space-2: 8px;   --kage-space-3: 12px;
+  --kage-space-4: 16px;  --kage-space-5: 24px;  --kage-space-6: 32px;
+  --kage-space-8: 48px;  --kage-space-10: 64px; --kage-space-12: 96px;
+  --kage-space-16: 128px;
+}
