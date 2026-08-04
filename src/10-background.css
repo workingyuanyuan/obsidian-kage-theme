@@ -15,10 +15,20 @@
 body {
   --kage-leak-rgb: 255 114 29;
 
-  /* 漏光強度預設 C 閱讀型 —— 主題絕大多數畫面是筆記。
-     Style Settings 會覆寫這兩個值（Phase 9）。 */
-  --kage-leak-a: 10%;
-  --kage-leak-b: 8%;
+  /* 級別基準值。預設 C 閱讀型 —— 主題絕大多數畫面是筆記。
+     使用者可在 Style Settings 改級別，見 90-settings.css。 */
+  --kage-leak-base-a: 10%;
+  --kage-leak-base-b: 8%;
+
+  /* 降階係數。由視窗寬的排程覆寫（決策 6）。 */
+  --kage-leak-scale: 1;
+
+  /* 實際使用值 —— 級別 × 降階。
+     兩個因子分開宣告，是為了讓「使用者選的級別」與「視窗寬的降階」互不覆蓋：
+     若兩者都直接寫 --kage-leak-a，就變成 @media 永遠贏（它更晚宣告），
+     使用者在小視窗上選 A 級會完全沒有反應。 */
+  --kage-leak-a: calc(var(--kage-leak-base-a) * var(--kage-leak-scale));
+  --kage-leak-b: calc(var(--kage-leak-base-b) * var(--kage-leak-scale));
 
   /* 半徑上限。降階排程會依視窗寬覆寫。 */
   --kage-leak-r-a: min(55vw, 900px);
@@ -31,19 +41,20 @@ body {
 /* ── 降階排程 ──
    依據：kit base.css 本有 @media (max-width: 1023px) 的 C 級降階，
    此處補成完整級距。分級依據是「可用暗區的寬度」，而暗區寬度隨視窗變。
-   只看視窗寬度，不偵測介面狀態 —— 見 PLAN.md 決策 6。 */
+   只看視窗寬度，不偵測介面狀態 —— 見 PLAN.md 決策 6。
+
+   係數 0.7 / 0.5 是從原本的絕對值反推：C 級主漏光 10% → 7% → 5%。
+   次漏光 8% → 5.6%（原表寫 5.5%）、4%，差 0.1 個百分點，量測結果不變。 */
 @media (max-width: 2600px) {
   body {
-    --kage-leak-a: 7%;
-    --kage-leak-b: 5.5%;
+    --kage-leak-scale: 0.7;
     --kage-leak-r-a: min(42vw, 760px);
     --kage-leak-r-b: min(34vw, 620px);
   }
 }
 @media (max-width: 1700px) {
   body {
-    --kage-leak-a: 5%;
-    --kage-leak-b: 4%;
+    --kage-leak-scale: 0.5;
     --kage-leak-r-a: min(34vw, 560px);
     --kage-leak-r-b: min(28vw, 460px);
   }
@@ -158,21 +169,24 @@ body {
   z-index: 1;
 }
 
-/* ── 頁型分級（PLAN.md 決策 9）尚未實作，原因記在此 ──
+/* ── 為什麼漏光級別不隨頁型自動切換（決策 9 的實作結論）──
 
-   決策 4 選了視窗錨定：漏光畫在 .app-container::before，一個 fixed 元素。
-   決策 9 要的分級鉤子是 .workspace-leaf-content[data-type=...]，而 leaf 是
-   .app-container 的後代。在 leaf 上宣告 --kage-leak-a 無法往上影響祖先的
-   ::before —— CSS 自訂屬性只向下繼承。
+   決策 9 原本要用 [data-type="empty"|"graph"|…] 讓每種頁型自動套上
+   A / B / C 級的漏光。這在本專案的錨定方式下做不到：
 
-   先寫了那組 [data-type] 規則，量測時才發現它完全沒有效果：變數宣告在
-   永遠讀不到它的元素上，既不報錯也不生效。已移除，不留無效碼。
+   決策 4 選了視窗錨定 —— 漏光是畫在 .app-container::before 的單一 fixed 層，
+   一個視窗只有一份。而 [data-type] 在 .workspace-leaf-content 上，是
+   .app-container 的**後代**。CSS 自訂屬性只能由祖先傳給後代，反過來不行，
+   所以在 leaf 上宣告 --kage-leak-base-a 對祖先的 ::before 毫無作用。
+   （先前確實寫過那組規則，量測時才發現它靜默無效，已移除不留無效碼。）
 
-   兩條路留給後續 phase 決定：
-   ① 分級層改畫在 leaf 自己的 ::before —— 但那是「窗格錨定」，
-      與決策 4 相矛盾，多窗格時每格各有一套漏光。
-   ② 由 JS 把作用中 leaf 的 data-type 反映到 body 上 —— 但主題不能帶 JS。
-   ③ 只用 :has() 讓 .app-container 反應作用中 leaf 的型別 ——
-      單窗格可行，多窗格時「哪一格說話」需要先定義。
+   更根本的是：一份漏光服務多個窗格時，「這一份該聽誰的級別」本身就沒有答案。
+   左邊開空白頁（A）、右邊開筆記（C），單一漏光層無法同時是兩種強度。
 
-   Phase 0 的關卡只驗 C 級，故此處維持單一組 C 級漏光值。 */
+   因此漏光統一為 C 閱讀型 —— 主題絕大多數畫面是筆記，且 C 級是三級中
+   最保守的一級，驗收第 8 條（正文欄低頻明度）也是照 C 級的版式量的。
+   想要 A / B 級的使用者由 Style Settings 手動選，見 90-settings.css。
+
+   若日後要恢復自動切換，得先改錨定方式（改畫在 leaf 自己的 ::before，
+   即窗格錨定），那會推翻決策 4，且多窗格時每格各有一套漏光 —— 這是
+   §3.3 量測過並被否決的方案。這條路的代價已知，不是沒想到。 */

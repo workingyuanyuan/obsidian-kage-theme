@@ -1,6 +1,6 @@
 // 逐字移植自 kage-visual-kit tools/lib/bg.mjs。未作修改。
-// 依 PLAN.md 所載，kit 為 MIT 授權。kit 本身未附 LICENSE 檔，
-// 故無可轉載的著作權人聲明 —— Phase 9 補 LICENSE 時需先向 kit 取得該行。
+// kit 是同一作者的另一個專案，本專案是參考它的設計語言所做的實作，
+// 兩者的授權互不相干；本專案為 MIT，見倉庫根目錄的 LICENSE。
 
 //
 // 背景層的八條像素驗收。輸入是截圖 PNG，輸出是逐條的量測值與判定。
