@@ -286,6 +286,174 @@ body {
    §3.3 量測過並被否決的方案。這條路的代價已知，不是沒想到。 */
 
 
+/* ═══ src/20-typography.css ═══ */
+/* ─────────────────────────────────────────────────────────────
+   20-typography.css — 字族分工、字級階梯、行寬
+
+   數值出處：kage-visual-kit spec/design.md §1.1–1.5。
+   kit 的階梯是 16px 基準的絕對 px，此處全部換算成 em ——
+   理由見下方「為什麼是 em 不是 px」。
+
+   ── Obsidian 的字型變數鏈（實測自執行中的 app.css）──
+
+     --font-text = var(--font-text-override),   ← 使用者在外觀設定選的字型
+                   var(--font-text-theme),      ← 主題的值（本檔設定）
+                   var(--font-default)          ← 結尾是 sans-serif
+
+   兩個容易誤判的地方：
+
+   ① app.css 給 --font-text-theme 的預設值是字面量 '??'。那不是亂碼，
+      是 Obsidian 故意放的「一定匹配不到的字族名」，作用是讓 CSS 在
+      主題沒設值時直接跳過這一格。若把它當成損壞去「修」，會修錯東西。
+
+   ② 使用者的字型設定不在 CSS 檔裡，而是 Obsidian 寫在 <body> 的
+      **行內樣式**（--font-text-override: "Noto Serif TC"）。
+      行內樣式的優先權高於任何樣式表，所以主題不可能、也不應該蓋掉它。
+
+   結論：主題只填 --font-text-theme 這一格。使用者沒設 → 主題的襯線鏈
+   生效；使用者有設 → 他的字型排在前面而勝出。**只要主題這一格的結尾
+   接通用關鍵字 serif，它必定解析成功，--font-default 結尾那個
+   sans-serif 就永遠輪不到** —— 這正是本階段的關卡條件。
+   ───────────────────────────────────────────────────────────── */
+
+body {
+  /* ── 字族 ──
+     襯線鏈刻意短。官方禁止打包遠端字型，而為所有語系打包襯線字型
+     體積不可行；通用 serif 由作業系統依使用者語系對映，比長串列舉
+     更不容易在非中文環境選錯字。前三個具名字族是「裝了就用」的提示，
+     沒裝也不影響結尾的 serif 必定命中。（design.md §1.1 的完整鏈是
+     給自架字型的場景，此處取其子集。） */
+  --kage-serif: "Noto Serif TC", "Source Han Serif TC", Georgia, serif;
+
+  /* 無襯線只承擔導覽、時間、序號、標籤這類結構性輔助，不得主導視覺
+     （design.md §0 不變量 1、§1.1）。用系統字體既輕，又能拉開與襯線
+     正文的質地差異。 */
+  --kage-sans: "Helvetica Neue", Arial, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --kage-mono: ui-monospace, "SF Mono", Consolas, monospace;
+
+  /* 填進 Obsidian 的鏈。只碰 -theme 這一格，不碰 -override。 */
+  --font-text-theme: var(--kage-serif);
+  --font-interface-theme: var(--kage-sans);
+  --font-monospace-theme: var(--kage-mono);
+}
+
+/* ─── 字級階梯（design.md §1.2）───
+
+   為什麼是 em 不是 px：kit 的階梯是 16px 基準下的絕對值，但
+   --font-text-size 是使用者的設定，主題絕不碰（決策 5）。若照抄 px，
+   使用者把字級調到 18px 時，正文變大而標題不動 —— 階梯會被壓平，
+   而「display → h1 → h2 → body 須有肉眼可辨的落差」正是 §1.2 的
+   硬性要求。換算成 em（px ÷ 16）後，比例在任何字級下都成立。
+
+   kit 值 → em：h1 44→2.75 · h2 30→1.875 · h3 22→1.375 ·
+   body-lead 18→1.125 · body 16→1 · small 14→0.875 */
+body {
+  --h1-size: 2.75em;
+  --h2-size: 1.875em;
+  --h3-size: 1.375em;
+  --h4-size: 1.125em;
+  --h5-size: 1em;
+  --h6-size: 0.875em;
+
+  /* 只用 400 與 600（§1.3）。Obsidian 預設 --h1-weight 是 700，
+     700 會讓只有兩個字重的字型合成假粗體，破壞筆畫粗細變化。
+     --bold-weight 本身已是 calc(400 + 200) = 600，不需要動。 */
+  --h1-weight: 600;
+  --h2-weight: 600;
+  --h3-weight: 600;
+  --h4-weight: 600;
+  --h5-weight: 600;
+  --h6-weight: 600;
+
+  /* 行高為中文值（§1.2 表格；拉丁見 §1.4，此處以中文為預設） */
+  --h1-line-height: 1.16;
+  --h2-line-height: 1.25;
+  --h3-line-height: 1.35;
+  --h4-line-height: 1.4;
+  --h5-line-height: 1.5;
+  --h6-line-height: 1.5;
+
+  --line-height-normal: 1.85;  /* §1.2 body */
+  --line-height-tight: 1.35;
+
+  /* ── 行寬（§1.5）──
+     「中文用 max-width: 38em」。Obsidian 預設是 700px 絕對值，
+     那讓「行寬 45–75 拉丁字元」只在某一個字級下成立。改成 em
+     之後，任何字級下的字元數都落在規格窗口內。 */
+  --file-line-width: 38em;
+}
+
+/* 標題字距：中文標題可到 .02em–.04em，是構圖調整而非閱讀調整（§1.4）。
+   中文正文字距一律 0 —— 故此處只給標題，不給正文。 */
+.markdown-rendered h1, .HyperMD-header-1, .cm-header-1 { letter-spacing: 0.04em; }
+.markdown-rendered h2, .HyperMD-header-2, .cm-header-2 { letter-spacing: 0.03em; }
+.markdown-rendered h3, .HyperMD-header-3, .cm-header-3 { letter-spacing: 0.02em; }
+
+/* 內嵌標題（檔名顯示在正文上方）與 h1 同級 */
+.inline-title {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.16;
+}
+
+/* ─── 結構性元素走無襯線（決策 5 · design.md §0 不變量 1、§1.1）───
+
+   分頁、側欄、狀態列、麵包屑、metadata 是**主題擁有的介面元素**，
+   不是使用者的閱讀內容。指南把它們明確歸類為「無襯線體作結構性輔助
+   （導航、時間、序號、控制標籤、技術資訊）」。
+
+   全部用單一 class 的低特異性選擇器，不用 !important —— 使用者要用
+   snippet 蓋回襯線隨時可以。 */
+.workspace-tab-header,
+.nav-file-title,
+.nav-folder-title,
+.status-bar,
+.view-header-title,
+.view-header-breadcrumb,
+.metadata-property-key,
+.tree-item-inner,
+.menu-item-title,
+.setting-item-name,
+.setting-item-description {
+  font-family: var(--kage-sans);
+}
+
+/* 數字一律 tabular-nums，避免對齊跳動（§1.4）。
+   套在會出現數字的結構性元素上：狀態列字數、行號、metadata 值。 */
+.status-bar,
+.cm-lineNumbers,
+.metadata-property-value,
+.nav-file-title,
+.tree-item-inner {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 拉丁大寫結構標籤用 .28em 字距，形成印刷編目的節奏（§1.4）。
+   只給 metadata 的鍵名與側欄標頭這類真正的「標籤」，不擴及會換行的
+   長文字 —— .28em 套在長句上會破壞可讀性。 */
+.metadata-property-key,
+.nav-header .nav-buttons-container,
+.workspace-tab-header-inner-title {
+  letter-spacing: 0.05em;
+}
+
+/* 程式碼與行內 code 走等寬。Obsidian 已透過 --font-monospace 處理，
+   此處只確保行高不被正文的 1.85 撐開 —— 等寬區塊用 1.85 會鬆散。 */
+.markdown-rendered code,
+.markdown-rendered pre,
+.cm-inline-code,
+.HyperMD-codeblock {
+  line-height: 1.5;
+}
+
+/* 強調不靠加粗（§1.3）。<strong> 在正文中應該罕見，且自架字型只有
+   400/600 兩個字重 —— 讓它走 600 而非瀏覽器合成的假粗體。 */
+.markdown-rendered strong,
+.cm-strong {
+  font-weight: var(--bold-weight);
+}
+
+
 /* ═══ src/90-settings.css ═══ */
 /* ─────────────────────────────────────────────────────────────
    90-settings.css — Style Settings 設定區塊
