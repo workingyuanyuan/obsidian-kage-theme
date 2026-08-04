@@ -20,12 +20,13 @@
 // 用法：
 //   node tools/verify.mjs --vault="<path>" [--width=1920] [--height=1080]
 
-import { execFileSync } from 'node:child_process';
-import { writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeCli, sleep } from './lib/obs.mjs';
 import { decodePNG, encodeRGB8 } from './lib/png.mjs';
 import { measure, evaluate } from './lib/bg.mjs';
+
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SNIPPET = 'kage-probe';
@@ -46,34 +47,8 @@ if (!vault) {
   process.exit(1);
 }
 
-// ── Obsidian CLI 的薄封裝 ──
-// 用 execFileSync 傳 argv 陣列，避免 shell 對 JSON 參數的引號動手。
-let OBSIDIAN;
-function resolveObsidian() {
-  const out = execFileSync(process.env.COMSPEC ?? 'cmd.exe', ['/c', 'where', 'obsidian'],
-    { encoding: 'utf8' });
-  const first = out.split(/\r?\n/).find(l => l.trim());
-  if (!first) throw new Error('PATH 上找不到 obsidian CLI');
-  return first.trim();
-}
+const { cli, cdp, evalJSON, ensureMarkdownLeaf } = makeCli();
 
-function cli(...argv) {
-  return execFileSync(OBSIDIAN, argv, { encoding: 'utf8', maxBuffer: 1 << 28 });
-}
-
-function cdp(method, params) {
-  const argv = ['dev:cdp', `method=${method}`];
-  if (params) argv.push(`params=${JSON.stringify(params)}`);
-  return cli(...argv);
-}
-
-/** obsidian eval 的輸出前綴是 "=> "，取後面那段當 JSON。 */
-function evalJSON(code) {
-  const out = cli('eval', `code=${code}`);
-  const m = out.match(/=>\s*([\s\S]*)$/);
-  if (!m) throw new Error(`eval 沒有回傳值：${out}`);
-  return JSON.parse(m[1].trim());
-}
 
 // ── 遮罩 snippet ──
 // 這裡用 !important 是刻意的：它是量測儀器，不是主題的一部分。
@@ -141,12 +116,12 @@ function activateMarkdownLeaf() {
 }
 
 // ── 主流程 ──
-OBSIDIAN = resolveObsidian();
-console.log(`obsidian   ${OBSIDIAN}`);
-
-const sleep = ms => execFileSync(process.execPath, ['-e', `setTimeout(()=>{},${ms})`]);
-
 let ok = false;
+// 主文區沒有 markdown 窗格時自動開一個，量完關掉。這讓驗收不依賴
+// 使用者當下的工作區狀態（可能開著 bases、graph 或什麼都沒開）。
+const tmpLeaf = ensureMarkdownLeaf();
+if (tmpLeaf.opened) console.log('臨時分頁   已開啟（量完自動關閉）');
+
 try {
   cdp('Emulation.setDeviceMetricsOverride',
     { width, height, deviceScaleFactor: dpr, mobile: false });
@@ -160,6 +135,7 @@ try {
     process.exit(1);
   }
   console.log(`leaf       ${leaf.file}（.mod-root 內共 ${leaf.total} 個 markdown 窗格）`);
+
 
   installProbe();
   // 讓 Obsidian 完成 reflow 與 snippet 套用。
@@ -222,6 +198,8 @@ try {
 } finally {
   removeProbe();
   cdp('Emulation.clearDeviceMetricsOverride');
+  tmpLeaf.close();
 }
+
 
 if (!ok) process.exitCode = 1;
