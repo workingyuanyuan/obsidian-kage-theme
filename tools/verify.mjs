@@ -19,6 +19,11 @@
 //
 // 用法：
 //   node tools/verify.mjs --vault="<path>" [--width=1920] [--height=1080]
+//   node tools/verify.mjs --vault="<path>" --matrix        ← Phase 2 關卡
+//
+// --matrix 跑 5 視窗 × {1,2 窗格} × DPR {1, 1.5} = 20 格。
+// 第三維用 DPR 而非 PLAN.md §6 寫的「紙張」，因為紙張模式是 Phase 8 的範圍，
+// 而 DPR 是 Phase 0 留下的風險 4（顆粒被插值抹平）—— 兩式都要過才算數。
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -26,6 +31,7 @@ import { fileURLToPath } from 'node:url';
 import { makeCli, sleep } from './lib/obs.mjs';
 import { decodePNG, encodeRGB8 } from './lib/png.mjs';
 import { measure, evaluate } from './lib/bg.mjs';
+
 
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -40,6 +46,20 @@ const height = Number(arg('height', 1080));
 // 探測「真實 DPR 下顆粒還在不在規格內」（PLAN.md 風險 4），不是驗收模式。
 const dpr = Number(arg('dpr', 1));
 const keepShot = args.includes('--keep-shot');
+const matrix = args.includes('--matrix');
+// 診斷用覆寫：暫時改 body 的行內變數再量，用來比較候選值而不必 rebuild。
+// 走行內樣式所以量完 removeProperty 即復原，不碰 theme.css。
+const grainSize = arg('grain', null);
+const grainOpacity = arg('opacity', null);
+
+
+// Phase 2 關卡矩陣。視窗尺寸出自 PLAN.md §3.4 的實測表。
+const VIEWPORTS = [
+  [1280, 800], [1440, 900], [1920, 1080], [2560, 1440], [3440, 1440],
+];
+const LEAF_COUNTS = [1, 2];
+const DPRS = [1, 1.5];
+
 
 
 if (!vault) {
@@ -47,7 +67,9 @@ if (!vault) {
   process.exit(1);
 }
 
-const { cli, cdp, evalJSON, ensureMarkdownLeaf } = makeCli();
+const { cli, cdp, evalJSON, ensureMarkdownLeaf, setLeafCount, scrollTo } = makeCli();
+
+
 
 
 // ── 遮罩 snippet ──
@@ -115,33 +137,36 @@ function activateMarkdownLeaf() {
   );
 }
 
-// ── 主流程 ──
-let ok = false;
-// 主文區沒有 markdown 窗格時自動開一個，量完關掉。這讓驗收不依賴
-// 使用者當下的工作區狀態（可能開著 bases、graph 或什麼都沒開）。
-const tmpLeaf = ensureMarkdownLeaf();
-if (tmpLeaf.opened) console.log('臨時分頁   已開啟（量完自動關閉）');
-
-try {
+/**
+ * 量一格：設視窗尺寸 → 取圖 → 跑八條。
+ *
+ * quiet 為 true 時只回傳結果不印逐條明細（矩陣模式用）。
+ * 呼叫端負責 installProbe/removeProbe 與窗格數 —— 那些在矩陣裡是跨格共用的，
+ * 每格重裝 snippet 會讓 Obsidian 重載主題，徒增競態風險。
+ */
+function runCell({ width, height, dpr, quiet = false }) {
   cdp('Emulation.setDeviceMetricsOverride',
     { width, height, deviceScaleFactor: dpr, mobile: false });
-  if (dpr !== 1) {
-    console.log(`⚠ DPR ${dpr} 探測模式 —— 截圖是實體像素，尺度型判準（第 6 條、粒徑）失準。`);
+  // 換尺寸後要等 reflow，否則量到的是舊版面。
+  sleep(quiet ? 900 : 1200);
+
+  // 診斷覆寫必須在改視窗尺寸「之後」重設：@media (resolution) 會在 DPR
+  // 變動時重新套用 --kage-grain-size，把行內值蓋回去。
+  if (grainSize || grainOpacity) {
+    const r = evalJSON(
+      '(()=>{const s=document.body.style;' +
+      (grainSize ? `s.setProperty("--kage-grain-size",${JSON.stringify(grainSize)});` : '') +
+      (grainOpacity ? `s.setProperty("--kage-grain-opacity",${JSON.stringify(grainOpacity)});` : '') +
+      'const a=getComputedStyle(document.querySelector(".app-container"),"::after");' +
+      'return JSON.stringify({size:a.backgroundSize,op:a.opacity});})()'
+    );
+    if (!quiet) console.log(`覆寫       background-size ${r.size} · opacity ${r.op}`);
+    sleep(250);
   }
 
-  const leaf = activateMarkdownLeaf();
-  if (!leaf.ok) {
-    console.error(`✗ ${leaf.reason} —— C 級驗收需要一個開著筆記的窗格。`);
-    process.exit(1);
-  }
-  console.log(`leaf       ${leaf.file}（.mod-root 內共 ${leaf.total} 個 markdown 窗格）`);
-
-
-  installProbe();
-  // 讓 Obsidian 完成 reflow 與 snippet 套用。
-  sleep(1200);
 
   const geom = evalJSON(
+
     "JSON.stringify((()=>{const r=document.querySelector('.mod-root').getBoundingClientRect();" +
     "const a=document.querySelector('.workspace-leaf.mod-active .workspace-leaf-content');" +
     "const c=a&&(a.querySelector('.cm-sizer')||a.querySelector('.markdown-preview-sizer'));" +
@@ -155,51 +180,239 @@ try {
   );
 
 
-  console.log(`viewport   ${geom.vw}×${geom.vh} · DPR ${geom.dpr} · ${geom.theme}`);
-  console.log(`mod-root   x ${Math.round(geom.root[0])} · w ${Math.round(geom.root[2])} × h ${Math.round(geom.root[3])}`);
-  console.log(`--kage-leak-a  ${geom.leak || '(未設)'}`);
+  if (!quiet) {
+    console.log(`viewport   ${geom.vw}×${geom.vh} · DPR ${geom.dpr} · ${geom.theme}`);
+    console.log(`mod-root   x ${Math.round(geom.root[0])} · w ${Math.round(geom.root[2])} × h ${Math.round(geom.root[3])}`);
+    console.log(`--kage-leak-a  ${geom.leak || '(未設)'}`);
+  }
 
   // 靜默失效 ①：background-image 含任何無效值就整條退回 none 且不報錯。
-  if (/^none/.test(geom.bgimg)) {
+  const leakDead = /^none/.test(geom.bgimg);
+  if (leakDead) {
     console.error('\n✗ .app-container::before 的 background-image 是 none —— 漏光整層失效。');
     console.error('  最可能的原因：漸層半徑用了 % 而非 vw（% 無法混入 min()）。');
-    process.exitCode = 1;
+    console.error('  若 CSS 本身無誤，另一個同形的成因是主題重載競態 —— 重跑一次即可鑑別。');
   }
 
   const shot = capture();
   const raw = decodePNG(shot);
-  console.log(`screenshot ${raw.width}×${raw.height}（CSS px 對齊：${raw.width === geom.vw ? '是' : '否 —— DPR 覆寫未生效'}）`);
-
-  const [rx, ry, rw, rh] = geom.root;
-  const crop = cropPNG(shot, rx, ry, rw, rh);
-  if (keepShot) {
-    const p = join(ROOT, 'tmp'); mkdirSync(p, { recursive: true });
-    writeFileSync(join(p, `modroot-${width}x${height}.png`), crop.png);
+  // 截圖應是 CSS 尺寸 × dpr。若明顯小於這個值，代表 captureScreenshot 自己
+  // 降採樣了 —— Chrome 對截圖有材質尺寸上限，超過就縮圖，而且不報錯。
+  // 縮圖會把顆粒的高頻抹平，第 4 條的 SD 會憑空掉出下限：那是量測假象，
+  // 不是主題失守。兩者在數字上完全同形，只能靠這裡的比對分辨。
+  const expectW = Math.round(geom.vw * dpr);
+  const shotScale = raw.width / expectW;
+  const downscaled = shotScale < 0.995;
+  if (!quiet) {
+    console.log(`screenshot ${raw.width}×${raw.height}（預期 ${expectW} 寬 · ` +
+      `${downscaled ? `已被降採樣 ×${shotScale.toFixed(3)} —— 顆粒判準失準` : '未降採樣'}）`);
   }
 
-  // 正文欄用實際的 .cm-sizer 邊界，換算成裁切後的座標。
+
+  const [rx, ry, rw, rh] = geom.root;
+  // 截圖是實體像素，而 getBoundingClientRect 是 CSS px。DPR≠1 時裁切座標
+  // 必須乘上 dpr，否則會裁到畫面左上角一小塊 —— 那塊剛好偏亮，第 1 條會
+  // 以「中央亮於邊緣」的形式假性失敗，看起來像構圖錯了。
+  const s = raw.width / geom.vw;
+  const crop = cropPNG(shot, rx * s, ry * s, rw * s, rh * s);
+  if (keepShot) {
+    const p = join(ROOT, 'tmp'); mkdirSync(p, { recursive: true });
+    writeFileSync(join(p, `modroot-${width}x${height}-dpr${dpr}.png`), crop.png);
+  }
+
+  // 正文欄用實際的 .cm-sizer 邊界，換算成裁切後的座標（同樣要乘 s）。
   const opts = { tier: 'c' };
-  if (geom.col) opts.column = [geom.col[0] - rx, geom.col[0] + geom.col[1] - rx];
+  if (geom.col) opts.column = [(geom.col[0] - rx) * s, (geom.col[0] + geom.col[1] - rx) * s];
 
   const m = measure(crop.png, opts);
   const rows = evaluate([m], { tier: 'c' });
 
-  console.log(`\n量測框 .mod-root ${crop.width}×${crop.height}\n`);
   let fail = 0;
-  for (const r of rows) {
-    const mark = r.skip ? '–' : r.pass ? '✓' : '✗';
-    if (!r.skip && !r.pass) fail++;
-    console.log(`${mark} ${r.id}. ${r.name}`);
-    console.log(`    ${r.detail}`);
-  }
+  for (const r of rows) if (!r.skip && !r.pass) fail++;
   const graded = rows.filter(r => !r.skip).length;
-  console.log(`\n${graded - fail} / ${graded} 通過${fail ? `（${fail} 條未過）` : ''}`);
-  ok = fail === 0;
+
+  if (!quiet) {
+    console.log(`\n量測框 .mod-root ${crop.width}×${crop.height}\n`);
+    for (const r of rows) {
+      const mark = r.skip ? '–' : r.pass ? '✓' : '✗';
+      console.log(`${mark} ${r.id}. ${r.name}`);
+      console.log(`    ${r.detail}`);
+    }
+    console.log(`\n${graded - fail} / ${graded} 通過${fail ? `（${fail} 條未過）` : ''}`);
+  }
+
+  return { rows, fail, graded, geom, measured: m, leakDead, crop };
+}
+
+/**
+ * Phase 2 關卡：5 視窗 × {1,2 窗格} × DPR {1,1.5} = 20 格。
+ *
+ * 窗格數擺在最外層迴圈，因為改窗格數要動使用者的工作區（最貴、最容易留下
+ * 殘留狀態）；視窗尺寸與 DPR 只是 CDP 覆寫，可以隨意切換。
+ *
+ * 第 2 條（跨截圖邊緣穩定度）在單格內永遠是 skip —— 它需要三張以上。
+ * 矩陣模式在**每一格內**捲動長文取頂／中／底三點來湊足三張，那條才第一次
+ * 真的被驗到。這是 Phase 0 明確留下的未解項。
+ *
+ * 一開始的寫法是把同一組（窗格數 × DPR）的五個**不同視窗**的截圖湊成一組。
+ * 那是錯的：降階排程本來就讓 1280 與 3440 的漏光相差一倍，量出來的 13%
+ * 極差只證明排程有生效。那樣寫的話這條永遠不會過，而且它失敗時完全
+ * 不代表背景有問題 —— 一個必然失敗又無診斷力的判準比沒有判準更糟。
+ *
+ * 改成捲動之後它會穩定給出 0.0%，因為背景是 fixed 層、本來就不隨捲動變。
+ * 這條在本專案因此退化成「錨定沒壞掉」的回歸測試，鑑別力有限 ——
+ * 這點必須明講，否則 20 個 ✓ 看起來會像驗過了什麼其實沒驗的東西。
+ */
+
+
+function runMatrix() {
+  const cells = [];
+  const stability = [];   // 每格一筆：同一視窗下捲動三個位置的第 2 條結果
+
+  for (const leaves of LEAF_COUNTS) {
+    const split = setLeafCount(leaves);
+    // 分割後作用中窗格可能變成新開的那個，重新指定以確保量的是同一份版式。
+    activateMarkdownLeaf();
+    try {
+      for (const d of DPRS) {
+        for (const [w, h] of VIEWPORTS) {
+          const r = runCell({ width: w, height: h, dpr: d, quiet: true });
+          cells.push({ w, h, leaves, dpr: d, ...r });
+
+          // 第 2 條要在**同一個版面**下比不同截圖的邊緣亮度。
+          // 拿不同視窗的截圖互比是錯的：降階排程本來就讓 1280 與 3440
+          // 的漏光分別是 0.5 與 1.0 倍，比出來的 13% 差異是排程生效的
+          // 證據，不是背景不穩 —— 那樣驗永遠不會過，且過不了也不代表有問題。
+          // 正確做法是固定視窗，捲動長文取頂／中／底三點（PLAN.md §6）。
+          const ms = [r.measured];
+          for (const frac of [0.5, 1]) {
+            const s = scrollTo(frac);
+            if (!s.scrollable) { ms.length = 0; break; }   // 捲不動 → 這格不驗
+            ms.push(runCell({ width: w, height: h, dpr: d, quiet: true }).measured);
+          }
+          scrollTo(0);
+
+          if (ms.length >= 3) {
+            const r2 = evaluate(ms, { tier: 'c' }).find(x => x.id === 2);
+            stability.push({ w, h, leaves, dpr: d, r2 });
+          } else {
+            stability.push({ w, h, leaves, dpr: d, r2: null });
+          }
+        }
+      }
+    } finally {
+      scrollTo(0);
+      split.restore();
+      activateMarkdownLeaf();
+    }
+  }
+
+
+  // ── 逐格結果 ──
+  console.log('\n視窗       窗格 DPR  mod-root  漏光    通過   未過的條款');
+  let bad = 0;
+  for (const c of cells) {
+    const failed = c.rows.filter(r => !r.skip && !r.pass);
+    if (failed.length || c.leakDead) bad++;
+    const ids = failed.map(r => r.id).join(',') || '—';
+    console.log(
+      `${String(c.w + '×' + c.h).padEnd(10)} ${String(c.leaves).padStart(3)} ` +
+      `${String(c.dpr).padStart(4)} ${String(Math.round(c.geom.root[2])).padStart(8)} ` +
+      `${(c.geom.leak || '?').padEnd(7)} ${String(c.graded - c.fail) + '/' + c.graded}   ${ids}`
+    );
+  }
+
+  // ── 未過的細節 ──
+  // 只印未過的條款。全過時這段完全不出現，避免 20 格 × 8 條把終端塞滿。
+  const problems = cells.filter(c => c.fail > 0);
+  if (problems.length) {
+    console.log('\n── 未過條款明細 ──');
+    for (const c of problems) {
+      console.log(`\n${c.w}×${c.h} · ${c.leaves} 窗格 · DPR ${c.dpr}`);
+      for (const r of c.rows) {
+        if (r.skip || r.pass) continue;
+        console.log(`  ✗ ${r.id}. ${r.name}`);
+        console.log(`     ${r.detail}`);
+      }
+    }
+  }
+
+  // ── 第 2 條：同一版面下捲動頂／中／底三點 ──
+  //
+  // 這裡的 0.0% 是**預期值**，不是「量得特別準」。決策 4 選了視窗錨定，
+  // 漏光與顆粒都畫在 position:fixed 的層上，捲動內容不會改變背景一個像素。
+  // 所以這條在本專案實際驗的是「背景不隨內容捲動」（錨定沒有壞掉），
+  // 而不是 kit 原本意義上的「不同畫面之間邊緣亮度一致」。
+  // 它的鑑別力有限但不為零：若有人把 fixed 改成 absolute，背景會跟著捲，
+  // 這裡就會立刻跳出非零極差。
+  console.log('\n── 第 2 條（背景不隨捲動移動 · 每格捲動 3 個位置）──');
+
+  let stableFail = 0;
+  let unscrollable = 0;
+  for (const s of stability) {
+    const tag = `${s.w}×${s.h} · ${s.leaves} 窗格 · DPR ${s.dpr}`;
+    if (!s.r2) { unscrollable++; console.log(`  – ${tag}：筆記捲不動，未驗`); continue; }
+    if (!s.r2.pass) stableFail++;
+    console.log(`  ${s.r2.pass ? '✓' : '✗'} ${tag}：${s.r2.detail}`);
+  }
+  if (unscrollable) {
+    console.log(`\n  ⚠ ${unscrollable} 格因筆記捲不動而未驗第 2 條 —— ` +
+      `這不是通過。請在 vault 裡放一篇夠長的筆記，或用 --file= 指定。`);
+  }
+
+
+  console.log(`\n${cells.length - bad} / ${cells.length} 格通過` +
+    `${stableFail ? ` · 第 2 條 ${stableFail} 組未過` : ''}`);
+  return bad === 0 && stableFail === 0;
+}
+
+// ── 主流程 ──
+// 主文區沒有 markdown 窗格時自動開一個，量完關掉。這讓驗收不依賴
+
+// 使用者當下的工作區狀態（可能開著 bases、graph 或什麼都沒開）。
+//
+// 矩陣模式額外強制開 vault 裡最長的一篇：第 2 條要捲動取三個位置，
+// 使用者當下開的若是短筆記就捲不動，那條會整片變成「未驗」。
+const tmpLeaf = ensureMarkdownLeaf(matrix ? { force: true, longest: true } : {});
+
+if (tmpLeaf.opened) console.log('臨時分頁   已開啟（量完自動關閉）');
+
+let ok = false;
+try {
+  const leaf = activateMarkdownLeaf();
+  if (!leaf.ok) {
+    console.error(`✗ ${leaf.reason} —— C 級驗收需要一個開著筆記的窗格。`);
+    process.exit(1);
+  }
+
+  installProbe();
+  sleep(1200);
+
+  if (!matrix) {
+    console.log(`leaf       ${leaf.file}（.mod-root 內共 ${leaf.total} 個 markdown 窗格）`);
+    if (dpr !== 1) {
+      console.log(`⚠ DPR ${dpr} 探測模式 —— 粒徑判準以 device px 計，其餘條款照舊。`);
+    }
+    const r = runCell({ width, height, dpr });
+    ok = r.fail === 0 && !r.leakDead;
+  } else {
+    ok = runMatrix();
+  }
 } finally {
   removeProbe();
   cdp('Emulation.clearDeviceMetricsOverride');
+  // 診斷覆寫走行內樣式，不還原會一直留在使用者的 Obsidian 上。
+  if (grainSize || grainOpacity) {
+    try {
+      evalJSON('(()=>{const s=document.body.style;' +
+        's.removeProperty("--kage-grain-size");s.removeProperty("--kage-grain-opacity");' +
+        'return JSON.stringify({ok:1})})()');
+    } catch (e) { console.error(`⚠ 顆粒覆寫未還原：${e.message}`); }
+  }
   tmpLeaf.close();
 }
 
 
 if (!ok) process.exitCode = 1;
+
+

@@ -107,17 +107,27 @@ export function makeCli(obsidian = resolveObsidian()) {
    * 分兩次 CLI 呼叫的理由：leaf.openFile() 回傳 promise，而 eval 不等
    * promise 就回傳。同一次呼叫內量測會量到還沒渲染完的空窗格。
    */
-  const ensureMarkdownLeaf = (file = null, waitMs = 1200) => {
+  const ensureMarkdownLeaf = ({ file = null, waitMs = 1200,
+                                force = false, longest = false } = {}) => {
+    // 選檔策略：longest 取 vault 裡最長的筆記。第 2 條（跨截圖邊緣穩定度）
+    // 要在頂／中／底三個捲動位置取圖，短筆記捲不動 —— 三張會完全相同，
+    // 那條就變成「恆真」而不是「通過」。
+    const pick = file
+      ? `app.vault.getAbstractFileByPath(${JSON.stringify(file)})`
+      : longest
+        ? '(app.vault.getMarkdownFiles().slice().sort((a,b)=>b.stat.size-a.stat.size)[0])'
+        : 'app.vault.getMarkdownFiles()[0]';
+
     const r = evalJSON(
       '(()=>{const r=document.querySelector(".mod-root");' +
       'const h=app.workspace.getLeavesOfType("markdown").filter(l=>r&&r.contains(l.containerEl));' +
-      'if(h.length)return JSON.stringify({opened:false});' +
-      `const f=${file ? `app.vault.getAbstractFileByPath(${JSON.stringify(file)})`
-        : 'app.vault.getMarkdownFiles()[0]'};` +
+      `if(h.length&&!${force})return JSON.stringify({opened:false});` +
+      `const f=${pick};` +
       'if(!f)return JSON.stringify({opened:false,err:"vault 裡找不到 markdown 檔"});' +
       'const l=app.workspace.getLeaf("tab");window.__kageProbeLeaf=l;l.openFile(f);' +
-      'return JSON.stringify({opened:true});})()'
+      'return JSON.stringify({opened:true,file:f.path,size:f.stat.size});})()'
     );
+
     if (r.err) throw new Error(r.err);
     if (r.opened) sleep(waitMs);
     return {
@@ -133,8 +143,82 @@ export function makeCli(obsidian = resolveObsidian()) {
     };
   };
 
-  return { cli, evalRaw, evalJSON, runScript, cdp, ensureMarkdownLeaf };
+  /**
+   * 把主文區的 markdown 窗格數量調整成 n（目前只支援 1 與 2）。
+   *
+   * 驗收矩陣需要「1 窗格」與「2 窗格」兩種版面：2 窗格會把正文欄推得更靠
+   * 邊緣，是 PLAN.md §3.4 裡最容易掉出第 8 條的情境。
+   *
+   * 回傳 { restore() } —— 呼叫端量完必須還原，否則會把使用者的工作區
+   * 留在被拆分的狀態。
+   */
+  // 數的是「分割出來的窗格」，不是 leaf。同一個分頁組裡的多個分頁都是
+  // 各自獨立的 leaf，但畫面上只佔一個窗格 —— 直接數 leaf 會把背景分頁
+  // 也算進去，於是「開一個臨時分頁量測」這個動作本身就會讓窗格數看起來
+  // 從 1 變成 2，接著 setLeafCount(1) 就拋「不支援」。
+  // leaf.parent 是該分頁組（WorkspaceTabs），數不重複的 parent 才是窗格數。
+  const paneCount = () => evalJSON(
+    '(()=>{const r=document.querySelector(".mod-root");' +
+    'const ls=app.workspace.getLeavesOfType("markdown").filter(l=>r&&r.contains(l.containerEl));' +
+    'const ps=new Set();for(const l of ls)if(l.parent)ps.add(l.parent);' +
+    'return JSON.stringify({n:ps.size,leaves:ls.length});})()'
+  ).n;
+
+  const setLeafCount = (n, waitMs = 900) => {
+    const before = paneCount();
+
+
+    if (n === before) return { changed: false, restore: () => {} };
+
+    if (n === 2 && before === 1) {
+      // splitActiveLeaf 在新版被移除，用 getLeaf("split") 並開同一個檔。
+      evalJSON(
+        '(()=>{const r=document.querySelector(".mod-root");' +
+        'const ls=app.workspace.getLeavesOfType("markdown").filter(l=>r&&r.contains(l.containerEl));' +
+        'const f=ls[0].view.file;const l=app.workspace.getLeaf("split","vertical");' +
+        'window.__kageSplitLeaf=l;if(f)l.openFile(f);return JSON.stringify({ok:1});})()'
+      );
+      sleep(waitMs);
+      return {
+        changed: true,
+        restore: () => {
+          try {
+            evalJSON('(()=>{const l=window.__kageSplitLeaf;delete window.__kageSplitLeaf;' +
+              'if(l)l.detach();return JSON.stringify({c:1});})()');
+            sleep(400);
+          } catch (e) { console.error(`⚠ 分割窗格未還原：${e.message}`); }
+        },
+      };
+    }
+
+    throw new Error(`setLeafCount(${n}) 不支援：目前有 ${before} 個窗格`);
+  };
+
+  /**
+   * 把作用中筆記捲到 frac（0=頂、0.5=中、1=底），回傳實際捲動位置。
+   *
+   * 回傳 scrollable=false 表示這篇筆記在此視窗高度下捲不動 —— 呼叫端
+   * 必須把它當成「這格沒驗到」，不是「通過」。第 6.4 條要求三個位置各取
+   * 一張，三張相同的圖不構成驗證。
+   */
+  const scrollTo = (frac, waitMs = 450) => {
+    const r = evalJSON(
+      '(()=>{const a=document.querySelector(".workspace-leaf.mod-active .workspace-leaf-content");' +
+      'const s=a&&(a.querySelector(".cm-scroller")||a.querySelector(".markdown-preview-view"));' +
+      'if(!s)return JSON.stringify({scrollable:false,reason:"找不到捲動容器"});' +
+      'const max=s.scrollHeight-s.clientHeight;' +
+      `s.scrollTop=max*${frac};` +
+      'return JSON.stringify({scrollable:max>50,max:Math.round(max),top:Math.round(s.scrollTop)});})()'
+    );
+    sleep(waitMs);
+    return r;
+  };
+
+  return { cli, evalRaw, evalJSON, runScript, cdp,
+           ensureMarkdownLeaf, setLeafCount, scrollTo };
+
 }
+
 
 
 /** 同步睡眠。CLI 呼叫是同步的，用子行程等比 Atomics.wait 好讀。 */

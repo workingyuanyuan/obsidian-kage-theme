@@ -220,25 +220,44 @@ body {
 
    補償方式是把 CSS 尺寸壓成 200 ÷ DPR，讓一個來源像素對回一個 device px。
    平鋪週期在 device px 上仍是 200，符合 §1.3；顆粒 opacity 不隨之改變
-   （§1.2 明文：顆粒強度不隨斷點改變）。 */
+   （§1.2 明文：顆粒強度不隨斷點改變）。
+
+   每個值都寫成 calc(200px / dpr)，不寫成截斷的十進位字面量。
+   200/1.5 = 133.3333… 無法用有限小數表示。硬寫 133.333px 時，平鋪的每一格
+   都比正確週期短 0.0003px，誤差沿著 x 軸累積：鋪到第 n 格已偏移 0.0003n px，
+
+   取樣點逐漸離開原圖的像素中心，瀏覽器的雙線性插值就把相鄰顆粒混在一起，
+   等於對材質做了低通濾波。視窗越寬、格數越多，高頻被抹得越乾淨。
+
+   實測（3440 寬 · DPR 1.5，第 4 條要求 SD 6–14）：
+     133.333px         → SD 5.65  ✗
+     calc(200px / 1.5) → SD 7.65  ✓
+   而 SD 隨視窗寬單調下滑（1280→6.34、1920→6.11、2560→5.90、3440→5.65）
+   正是「誤差隨格數累積」的指紋 —— 若是材質本身或截圖降採樣的問題，
+   SD 不會與視窗寬度相關。
+
+   1.25dppx（160px）與 2dppx（100px）本來就整除，改成 calc 不改變其計算值，
+   一併寫成同一形式只為讓「為什麼這裡是 calc」的理由在六個斷點上一致，
+   不留下「看起來可以簡化」的誘因。 */
 @media (min-resolution: 1.25dppx) and (max-resolution: 1.49dppx) {
-  body { --kage-grain-size: 160px; }
+  body { --kage-grain-size: calc(200px / 1.25); }
 }
 @media (min-resolution: 1.5dppx) and (max-resolution: 1.74dppx) {
-  body { --kage-grain-size: 133.333px; }
+  body { --kage-grain-size: calc(200px / 1.5); }
 }
 @media (min-resolution: 1.75dppx) and (max-resolution: 1.99dppx) {
-  body { --kage-grain-size: 114.286px; }
+  body { --kage-grain-size: calc(200px / 1.75); }
 }
 @media (min-resolution: 2dppx) and (max-resolution: 2.49dppx) {
-  body { --kage-grain-size: 100px; }
+  body { --kage-grain-size: calc(200px / 2); }
 }
 @media (min-resolution: 2.5dppx) and (max-resolution: 2.99dppx) {
-  body { --kage-grain-size: 80px; }
+  body { --kage-grain-size: calc(200px / 2.5); }
 }
 @media (min-resolution: 3dppx) {
-  body { --kage-grain-size: 66.667px; }
+  body { --kage-grain-size: calc(200px / 3); }
 }
+
 
 /* ── 第 4 層：顆粒 ──
    第 3 層（中央沉暗）不需要 —— 純色底的中央之所以最暗，
