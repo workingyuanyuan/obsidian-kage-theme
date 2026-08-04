@@ -22,6 +22,8 @@
 //   ④ 明度預算不被 chrome 撐爆（.mod-root 內 luma ≥ 48 面積 < 4%）(material.md 不變量 6)
 //   ⑤ chrome 文字用無襯線 (design.md §1.1)
 //   ⑥ 圓角一律 1px（border-radius ≤ 2px）(design.md §3.1)
+//   ⑦ 佈局完整性：主題不得改變 chrome 版面（側欄/modal 頂部不得出現空白）
+
 //
 // 用法：node tools/probe-chrome.mjs
 
@@ -436,6 +438,49 @@ const SCAN = `
 
     const radiusResults = RADIUS_TARGETS.map(([l, s]) => checkRadius(l, s));
 
+    // ── 檢查 ⑦：佈局完整性 —— 主題不得改變 chrome 的版面配置 ──
+    //
+    // 這條是事後補的。前六條全過的那一版，側欄與設定 modal 頂部都有一大片空白：
+    // 顆粒層的初版寫法附帶了 ".mod-left-split > * { position: relative }"，
+    // 把原本 absolute 的 hr.workspace-leaf-resize-handle 拉回正常流，
+
+    // 它帶著 flex-grow: 1，於是在 flex column 裡分走一整份高度（實測 685px），
+    // 把整個檔案樹擠到下半部。
+    //
+    // 前六條全是「顏色、字體、圓角」這類**表面屬性**，沒有一條看版面，
+    // 所以缺陷再明顯也不會被判成違規 —— 那是判準的漏洞，不只是 CSS 的錯。
+    //
+    // 判準：容器內第一塊實質內容必須貼齊容器頂端。容差 4px 吸收 border 與
+    // 既有 padding；真正的缺陷是好幾百 px，不會卡在容差邊緣。
+    const LAYOUT_TARGETS = [
+      ['左側欄', '.workspace-split.mod-left-split', '.workspace-tabs'],
+      ['右側欄', '.workspace-split.mod-right-split', '.workspace-tabs'],
+      ['設定 Modal', '.modal', '.modal-content, .vertical-tab-header'],
+    ];
+
+    const checkLayout = (label, containerSel, contentSel) => {
+      const el = document.querySelector(containerSel);
+      if (!el) return { label, found: false };
+      const content = el.querySelector(contentSel);
+      if (!content) return { label, found: true, noContent: true };
+      const gap = Math.round(content.getBoundingClientRect().top
+                             - el.getBoundingClientRect().top);
+      // 一併記下被拉進正常流的 absolute 子元素 —— 那是這類缺陷的直接成因，
+      // 報表指出「誰佔了位置」比只說「有空白」更容易修。
+      const intruders = [...el.children]
+        .filter(k => {
+          const cs = getComputedStyle(k);
+          const h = k.getBoundingClientRect().height;
+          return cs.position !== 'absolute' && cs.flexGrow !== '0'
+                 && h > 40 && /resize-handle|close-button/.test(k.className || '');
+        })
+        .map(k => (k.className || '').toString().slice(0, 40));
+      return { label, found: true, gap, intruders, pass: gap <= 4 };
+    };
+
+    const layoutResults = LAYOUT_TARGETS.map(([l, c, k]) => checkLayout(l, c, k));
+
+
     // ── 清除/關閉開過的 Modal ──
     try {
       const cp = app.internalPlugins ? app.internalPlugins.getPluginById('command-palette') : null;
@@ -481,8 +526,10 @@ const SCAN = `
       contrastResults,
       lumaBudgetResult,
       fontResults,
-      radiusResults
+      radiusResults,
+      layoutResults
     });
+
 
   } catch(e) {
     out({ ok: false, reason: String(e && e.stack || e) });
@@ -626,8 +673,31 @@ try {
   }
   console.log('');
 
+  // ⑦ 佈局完整性檢查
+  console.log('⑦ 佈局完整性檢查 (容器頂端不得出現空白；主題不改版面)');
+  console.log('--------------------------------------------------------------------------------');
+  console.log('容器                頂端間距  判定');
+  for (const l of (res.layoutResults || [])) {
+    if (!l.found) {
+      console.log(`${pad(l.label, 18)}—         ⚠ 找不到容器，未驗證`);
+      continue;
+    }
+    if (l.noContent) {
+      console.log(`${pad(l.label, 18)}—         ⚠ 找不到內容元素，未驗證`);
+      continue;
+    }
+    const state = l.pass ? '✓ 合格' : '✗ 違規';
+    if (!l.pass) hasViolation = true;
+    console.log(`${pad(l.label, 18)}${padS(l.gap + 'px', 6)}    ${state}`);
+    if (!l.pass && l.intruders && l.intruders.length) {
+      console.log(`                  └─ 佔住版面的元素: ${l.intruders.join(', ')}`);
+    }
+  }
+  console.log('');
+
   console.log('════════════════════════════════════════════════════════════════════════════════');
   if (hasViolation) {
+
     console.log('報告結語：發現 Chrome 層有違反設計規格之項目，驗收不合格 (exitCode = 1)');
     process.exitCode = 1;
   } else {

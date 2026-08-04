@@ -1278,10 +1278,24 @@ button[aria-disabled="true"] {
 /* ═══ 左右側欄（.mod-left-split / .mod-right-split）═══
    依 material.md §1.2：非全幅容器用表面色 (#29241e) 加顆粒層。
    顆粒層用 position: absolute 錨定在側欄容器內，非 fixed。 */
+/* isolation: isolate 讓容器建立自己的堆疊上下文，顆粒層才能安全地用 z-index: -1
+   —— 疊在容器背景之上、所有內容之下，而不會穿透到外層背景後面消失。
+
+   ── 這裡原本壞過一次，記法在此 ──
+   初版是「顆粒層 z-index: 0 + 子元素 `> * { position: relative; z-index: 1 }`」。
+   那條通配規則把**原本 absolute 定位的子元素拉回正常流**：
+   側欄的 `hr.workspace-leaf-resize-handle`（拖曳分隔線）帶著 flex-grow: 1，
+   一旦進入 flex column 的正常流就分走一整份空間 —— 實測 685px，
+   等於把整個檔案樹擠到側欄下半部，上半部開天窗。modal 的
+   `.modal-close-button` 是同一個病灶，那是設定面板頂部空白的成因。
+
+   教訓：`> *` 這種通配選擇器會打到你沒看過的元素。要墊高顆粒層，
+   就在顆粒層自己身上想辦法，不要去動一整排子元素的定位方式。 */
 .workspace-split.mod-left-split,
 .workspace-split.mod-right-split {
   background-color: var(--kage-surface-dark);
   position: relative;
+  isolation: isolate;
 }
 
 .workspace-split.mod-left-split::after,
@@ -1289,7 +1303,7 @@ button[aria-disabled="true"] {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: -1;
   pointer-events: none;
   opacity: var(--kage-grain-opacity);
   background-image: var(--kage-grain-url);
@@ -1297,12 +1311,6 @@ button[aria-disabled="true"] {
   mix-blend-mode: normal;
 }
 
-/* 側欄前景內容拉到顆粒層之上，防止阻擋與混淆 */
-.workspace-split.mod-left-split > *,
-.workspace-split.mod-right-split > * {
-  position: relative;
-  z-index: 1;
-}
 
 .workspace-split.mod-left-split {
   border-right: 1px solid var(--kage-border-on-dark);
@@ -1500,6 +1508,7 @@ button[aria-disabled="true"] {
   border-radius: 1px;
   box-shadow: 0 1px 0 rgb(0 0 0 / 18%);
   position: relative;
+  isolation: isolate;
   overflow: hidden;
 }
 
@@ -1507,8 +1516,9 @@ button[aria-disabled="true"] {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: -1;
   pointer-events: none;
+
   opacity: var(--kage-grain-opacity);
   background-image: var(--kage-grain-url);
   background-size: var(--kage-grain-size) var(--kage-grain-size);
@@ -1569,6 +1579,7 @@ button[aria-disabled="true"] {
 
   box-shadow: 0 1px 0 rgb(0 0 0 / 18%);
   position: relative;
+  isolation: isolate;
   overflow: hidden;
 }
 
@@ -1576,7 +1587,7 @@ button[aria-disabled="true"] {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: -1;
   pointer-events: none;
   opacity: var(--kage-grain-opacity);
   background-image: var(--kage-grain-url);
@@ -1584,12 +1595,6 @@ button[aria-disabled="true"] {
   mix-blend-mode: normal;
 }
 
-.modal > *,
-.modal-content,
-.modal-header {
-  position: relative;
-  z-index: 1;
-}
 
 /* .setting-item 的圓角要明寫 —— 我原本只設了 border-bottom 與 padding，
    探針量到 2px：Obsidian 的預設值從別處繼承進來，沒被覆蓋掉。
