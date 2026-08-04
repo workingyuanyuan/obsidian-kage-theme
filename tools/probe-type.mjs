@@ -62,7 +62,9 @@ const { runScript, ensureMarkdownLeaf } = makeCli();
 // ── 臨時窗格 ──
 // 主文區不一定有 markdown 窗格（使用者可能開著 bases 或 graph）。
 // ensureMarkdownLeaf 會在需要時開檔，已有窗格時不動工作區。
-const leaf = ensureMarkdownLeaf(FILE);
+// 傳物件而非裸值：ensureMarkdownLeaf 的參數在 Phase 2 改成解構的選項物件，
+// 舊的 ensureMarkdownLeaf(FILE) 在 FILE 為 null 時會炸在解構上。
+const leaf = ensureMarkdownLeaf({ file: FILE });
 if (leaf.opened) console.log('臨時分頁          已開啟（量完自動關閉）');
 
 

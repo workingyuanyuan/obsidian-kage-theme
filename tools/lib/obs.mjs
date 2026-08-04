@@ -144,10 +144,15 @@ export function makeCli(obsidian = resolveObsidian()) {
   };
 
   /**
-   * 把主文區的 markdown 窗格數量調整成 n（目前只支援 1 與 2）。
+   * 把主文區的 markdown 窗格數量調整成 n（n ≥ 目前窗格數）。
    *
-   * 驗收矩陣需要「1 窗格」與「2 窗格」兩種版面：2 窗格會把正文欄推得更靠
-   * 邊緣，是 PLAN.md §3.4 裡最容易掉出第 8 條的情境。
+   * 驗收矩陣需要多種版面：窗格越多，正文欄越窄、越靠邊緣，是 PLAN.md §3.4
+   * 裡最容易掉出第 8 條的情境。3 窗格以上另有一個質變 —— 欄寬佔 .mod-root
+   * 的比例會掉到 70% 以下，bg.mjs 的 columnIsNarrow 從 false 翻成 true，
+   * 第 8 條的「極差 ≤ 8」那半條才會真的開始判。1、2 窗格時它是不適用的。
+   *
+   * 只支援往上加，不支援縮減：要縮減就得決定關掉哪一個窗格，而那可能是
+   * 使用者自己開的。呼叫端拿到的 restore() 只關本函式開出來的那些。
    *
    * 回傳 { restore() } —— 呼叫端量完必須還原，否則會把使用者的工作區
    * 留在被拆分的狀態。
@@ -167,31 +172,92 @@ export function makeCli(obsidian = resolveObsidian()) {
   const setLeafCount = (n, waitMs = 900) => {
     const before = paneCount();
 
-
     if (n === before) return { changed: false, restore: () => {} };
-
-    if (n === 2 && before === 1) {
-      // splitActiveLeaf 在新版被移除，用 getLeaf("split") 並開同一個檔。
-      evalJSON(
-        '(()=>{const r=document.querySelector(".mod-root");' +
-        'const ls=app.workspace.getLeavesOfType("markdown").filter(l=>r&&r.contains(l.containerEl));' +
-        'const f=ls[0].view.file;const l=app.workspace.getLeaf("split","vertical");' +
-        'window.__kageSplitLeaf=l;if(f)l.openFile(f);return JSON.stringify({ok:1});})()'
-      );
-      sleep(waitMs);
-      return {
-        changed: true,
-        restore: () => {
-          try {
-            evalJSON('(()=>{const l=window.__kageSplitLeaf;delete window.__kageSplitLeaf;' +
-              'if(l)l.detach();return JSON.stringify({c:1});})()');
-            sleep(400);
-          } catch (e) { console.error(`⚠ 分割窗格未還原：${e.message}`); }
-        },
-      };
+    if (n < before) {
+      throw new Error(
+        `setLeafCount(${n}) 不支援縮減：目前有 ${before} 個窗格。` +
+        `縮減得決定關掉哪一個，而那可能是使用者自己開的。`);
     }
 
-    throw new Error(`setLeafCount(${n}) 不支援：目前有 ${before} 個窗格`);
+    // splitActiveLeaf 在新版被移除，用 getLeaf("split") 並開同一個檔。
+    // 分割前先把作用中窗格設回第一個 markdown 窗格 —— getLeaf("split") 是
+    // 相對於作用中 leaf 分割的，不重設的話第 n 次會分割到第 n-1 次的產物上，
+    // 得到巢狀而非並排的版面（畫面上仍是 n 格，但欄寬分配完全不同）。
+    const need = n - before;
+    const r = evalJSON(
+      '(()=>{const r=document.querySelector(".mod-root");' +
+      'const ls=app.workspace.getLeavesOfType("markdown").filter(l=>r&&r.contains(l.containerEl));' +
+      'if(!ls.length)return JSON.stringify({err:"沒有可分割的 markdown 窗格"});' +
+      'const f=ls[0].view.file;const arr=window.__kageSplitLeaves||[];' +
+      `for(let i=0;i<${need};i++){app.workspace.setActiveLeaf(ls[0],{focus:false});` +
+      'const l=app.workspace.getLeaf("split","vertical");arr.push(l);if(f)l.openFile(f);}' +
+      'window.__kageSplitLeaves=arr;return JSON.stringify({ok:1,opened:arr.length});})()'
+    );
+    if (r.err) throw new Error(r.err);
+    sleep(waitMs + need * 250);
+
+    const after = paneCount();
+    if (after !== n) {
+      // 不當成錯誤中止：版面已經變了，硬拋會讓呼叫端跳過 restore。
+      console.error(`⚠ 期望 ${n} 個窗格，實際 ${after} 個 —— 量到的版面與標示不符。`);
+    }
+
+    return {
+      changed: true,
+      actual: after,
+      restore: () => {
+        try {
+          evalJSON('(()=>{const a=window.__kageSplitLeaves||[];' +
+            'delete window.__kageSplitLeaves;' +
+            'for(const l of a){try{l.detach()}catch(e){}}' +
+            'return JSON.stringify({c:a.length});})()');
+          sleep(400 + need * 150);
+        } catch (e) { console.error(`⚠ 分割窗格未還原：${e.message}`); }
+      },
+    };
+  };
+
+  /**
+   * 在主文區開一個指定 view type 的分頁並設為作用中，回傳 { close() }。
+   *
+   * 用途：驗第 2 條（跨畫面邊緣亮度一致）。捲動同一篇筆記只能證明「背景沒有
+   * 跟著內容捲」，因為背景是 fixed 層，三張圖在建構上就是同一張。真正的
+   * 「不同畫面之間一致」必須換掉畫面本身 —— 即換 view type。
+   *
+   * type 為 "empty" 時開空白新分頁（getLeaf 之後不 setViewState 即是 empty）；
+   * 其餘走 setViewState({type})。graph / canvas / bases 都吃這條路。
+   */
+  const openViewType = (type, waitMs = 1600) => {
+    const r = evalJSON(
+      '(()=>{try{const l=app.workspace.getLeaf("tab");' +
+      'window.__kageViewLeaf=l;' +
+      `if(${JSON.stringify(type)}!=="empty")l.setViewState({type:${JSON.stringify(type)},active:true});` +
+      'app.workspace.setActiveLeaf(l,{focus:true});' +
+      'return JSON.stringify({ok:true});}' +
+      'catch(e){return JSON.stringify({ok:false,reason:String(e&&e.message||e)})}})()'
+    );
+    if (!r.ok) throw new Error(`開 ${type} 分頁失敗：${r.reason}`);
+    sleep(waitMs);
+
+    // 開完再確認 DOM 上的 data-type 真的是要的那個。setViewState 對未安裝的
+    // view type 不會拋錯，只是靜默留在 empty —— 那會讓「三種頁型」實際上量到
+    // 三張一模一樣的空白頁，第 2 條又變回恆真。
+    const got = evalJSON(
+      '(()=>{const a=document.querySelector(".workspace-leaf.mod-active .workspace-leaf-content");' +
+      'return JSON.stringify({type:a&&a.getAttribute("data-type")});})()'
+    ).type;
+
+    return {
+      type: got,
+      matched: got === type,
+      close: () => {
+        try {
+          evalJSON('(()=>{const l=window.__kageViewLeaf;delete window.__kageViewLeaf;' +
+            'if(l)l.detach();return JSON.stringify({c:1});})()');
+          sleep(500);
+        } catch (e) { console.error(`⚠ ${type} 分頁未關閉：${e.message}`); }
+      },
+    };
   };
 
   /**
@@ -215,7 +281,7 @@ export function makeCli(obsidian = resolveObsidian()) {
   };
 
   return { cli, evalRaw, evalJSON, runScript, cdp,
-           ensureMarkdownLeaf, setLeafCount, scrollTo };
+           ensureMarkdownLeaf, paneCount, setLeafCount, scrollTo, openViewType };
 
 }
 

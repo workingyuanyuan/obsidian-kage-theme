@@ -20,10 +20,16 @@
 // 用法：
 //   node tools/verify.mjs --vault="<path>" [--width=1920] [--height=1080]
 //   node tools/verify.mjs --vault="<path>" --matrix        ← Phase 2 關卡
+//   node tools/verify.mjs --vault="<path>" --matrix --panes=1,2,3
+//   node tools/verify.mjs --vault="<path>" --grain-sweep   ← 六個 DPR 斷點
+//   node tools/verify.mjs --vault="<path>" --rule2         ← 第 2 條的對照實驗
 //
 // --matrix 跑 5 視窗 × {1,2 窗格} × DPR {1, 1.5} = 20 格。
 // 第三維用 DPR 而非 PLAN.md §6 寫的「紙張」，因為紙張模式是 Phase 8 的範圍，
 // 而 DPR 是 Phase 0 留下的風險 4（顆粒被插值抹平）—— 兩式都要過才算數。
+//
+// --panes 可加開 3 窗格。預設仍是 1,2 —— Phase 2 關卡的「20 格」是照那個
+// 組合記錄的，改預設會讓前後兩次的數字不可比。3 窗格的數據另跑另記。
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -47,6 +53,8 @@ const height = Number(arg('height', 1080));
 const dpr = Number(arg('dpr', 1));
 const keepShot = args.includes('--keep-shot');
 const matrix = args.includes('--matrix');
+const grainSweep = args.includes('--grain-sweep');
+const rule2 = args.includes('--rule2');
 // 診斷用覆寫：暫時改 body 的行內變數再量，用來比較候選值而不必 rebuild。
 // 走行內樣式所以量完 removeProperty 即復原，不碰 theme.css。
 const grainSize = arg('grain', null);
@@ -57,8 +65,17 @@ const grainOpacity = arg('opacity', null);
 const VIEWPORTS = [
   [1280, 800], [1440, 900], [1920, 1080], [2560, 1440], [3440, 1440],
 ];
-const LEAF_COUNTS = [1, 2];
+const LEAF_COUNTS = arg('panes', '1,2').split(',').map(Number);
 const DPRS = [1, 1.5];
+
+// 10-background.css 的六個 DPR 斷點，加上無補償的 1。
+// 1.75 與 3 的補償值（114.2857…、66.6667…）同樣是無限小數 —— 它們正是
+// 「硬寫小數會讓誤差沿 x 軸累積」那個 bug 的同類，必須實測而非推論。
+const DPR_SWEEP = [1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+
+// 第 2 條的對照實驗要驅動的頁型。決策 9 的結論是漏光統一 C 級、不隨頁型
+// 切換，所以這幾種頁型**應該**量到完全相同的背景 —— 這裡驗的就是那句話。
+const VIEW_TYPES = ['empty', 'graph', 'canvas'];
 
 
 
@@ -67,7 +84,8 @@ if (!vault) {
   process.exit(1);
 }
 
-const { cli, cdp, evalJSON, ensureMarkdownLeaf, setLeafCount, scrollTo } = makeCli();
+const { cli, cdp, evalJSON, ensureMarkdownLeaf, paneCount,
+        setLeafCount, scrollTo, openViewType } = makeCli();
 
 
 
@@ -241,7 +259,12 @@ function runCell({ width, height, dpr, quiet = false }) {
     console.log(`\n${graded - fail} / ${graded} 通過${fail ? `（${fail} 條未過）` : ''}`);
   }
 
-  return { rows, fail, graded, geom, measured: m, leakDead, crop };
+  // downscaled 由呼叫端沿用，不要在外面重算。
+  // 這裡比的是「原始截圖寬 vs 視窗寬 × dpr」；裁切後的 crop.width 是
+  // .mod-root 的寬度，因側欄而必然小於視窗寬 —— 拿它來比會讓每一格都
+  // 誤報成「被降採樣」，而那個誤報看起來跟真的降採樣一模一樣。
+  return { rows, fail, graded, geom, measured: m, leakDead, crop,
+           downscaled, shotW: raw.width, expectW };
 }
 
 /**
@@ -366,6 +389,172 @@ function runMatrix() {
   return bad === 0 && stableFail === 0;
 }
 
+/**
+ * --grain-sweep：掃 10-background.css 的六個 DPR 斷點。
+ *
+ * Phase 2 只實測了 DPR 1 與 1.5，其餘四個斷點的補償值是「照同一個公式寫的」
+ * 而非量過的。這個區別很重要：1.75 與 3 的補償值（114.2857…、66.6667…）
+ * 同樣無法用有限小數表示，而那正是 133.333px 那個 bug 的成因類型。
+ * 「用了 calc() 所以沒事」是推論 —— calc 只保證瀏覽器拿到精確的除法，
+ * 不保證它平鋪時的取樣不出別的問題。
+ *
+ * 只驗第 4 條（顆粒 SD 6–14）。其餘七條與 DPR 無關，掃它們只是浪費時間；
+ * 真要跨 DPR 全驗是 --matrix 的事。
+ *
+ * 固定用最寬的視窗：誤差累積型的失效在寬視窗上最明顯（Phase 2 實測 SD
+ * 隨視窗寬單調下滑），窄視窗會讓已經壞掉的值看起來還在規格內。
+ */
+function runGrainSweep() {
+  const W = 3440, H = 1440;
+  console.log(`\n── 顆粒 DPR 斷點掃描（${W}×${H}，只驗第 4 條）──`);
+  console.log('故意用最寬的視窗：誤差累積型的失效在格數最多時才顯形。\n');
+  console.log('DPR   background-size        截圖寬  顆粒 SD  判定');
+
+  const rows = [];
+  for (const d of DPR_SWEEP) {
+    const r = runCell({ width: W, height: H, dpr: d, quiet: true });
+    // 把 CSS 實際算出來的 background-size 一起印出來。只看 SD 的話，
+    // 「@media 沒命中」與「補償值算錯」兩種失效完全同形。
+    const bs = evalJSON(
+      '(()=>{const a=getComputedStyle(document.querySelector(".app-container"),"::after");' +
+      'return JSON.stringify({size:a.backgroundSize});})()'
+    ).size;
+
+    const sd = r.measured.grainSD;
+    const pass = sd >= 6 && sd <= 14;
+    // 截圖被降採樣時 SD 會憑空變低 —— 那是量測假象而非主題失守，必須分開報，
+    // 否則會有人去「修」一個沒壞的東西。高 DPR × 寬視窗最容易撞到這個上限。
+    // 判斷用 runCell 算好的 downscaled（原圖 vs 視窗×dpr），不自己重算。
+    const cut = r.downscaled;
+    rows.push({ d, bs, sd, pass, cut, shotW: r.shotW });
+    console.log(`${String(d).padEnd(5)} ${String(bs).padEnd(22)} ` +
+      `${String(r.shotW).padStart(6)} ${sd.toFixed(2).padStart(8)}  ` +
+      `${pass ? '✓' : '✗'}${cut ? ` ⚠ 降採樣（預期 ${r.expectW}），數字不可信` : ''}`);
+  }
+
+  const bad = rows.filter(r => !r.pass && !r.cut);
+  const cut = rows.filter(r => r.cut);
+  console.log(`\n${rows.length - bad.length - cut.length} / ${rows.length} ` +
+    `個斷點的顆粒 SD 落在 6–14`);
+  if (cut.length) {
+    console.log(`  ⚠ ${cut.length} 個斷點因截圖被降採樣而未驗（DPR ` +
+      `${cut.map(r => r.d).join(', ')}）—— Chrome 的截圖材質有尺寸上限，` +
+      `不是主題的問題。這些 DPR 要驗得換小視窗。`);
+  }
+  return bad.length === 0;
+}
+
+/**
+ * --rule2：第 2 條的鑑別力補強。用 computed style，不用像素。
+ *
+ * 起點是一個發現：Phase 2 的第 2 條（捲動三個位置）20 格全是 0.0%，那是
+ * 建構上的必然 —— 背景是 fixed 層，捲動不會動它一個像素。它只證明「錨定
+ * 沒壞」，沒證明 kit 原意的「不同畫面之間邊緣亮度一致」。
+ *
+ * 第一版的修法是換掉畫面本身（markdown / empty / graph / canvas 各截一張）
+ * 再比邊緣亮度。**那個修法是錯的，而且錯得很像對的**：量測時遮罩
+ * `.mod-root .workspace-leaf-content { visibility: hidden }` 正在生效，
+ * 而 visibility:hidden 會連元素自己的 background 一起藏掉。於是每種頁型都
+ * 只剩下那層 fixed 背景，四張圖必然相同 —— 實測 14.4 / 14.4 / 14.4，
+ * 極差 0.0%，一個漂亮的 ✓。換了個方式恆真而已。
+ *
+ * 把遮罩拿掉也不對：那樣量到的差異主要來自各 view 的前景內容（graph 的節點
+ * 是亮點、empty 是空白），第 2 條會因為「內容不同」而失敗，同樣沒有診斷力。
+ * 這個問題在像素層面是量不出來的 —— 遮了恆真，不遮則量到別的東西。
+ *
+ * 所以改問一個像素答不出、但 computed style 答得準的問題：
+ * **各 view 的容器鏈上，有沒有人鋪了不透明的背景？** 那正是「頁型會不會蓋掉
+ * 背景」的直接成因，也正是 10-background.css 那份透明化清單在防的事。
+ * 清單漏掉某個 view 時，這裡會指名道姓地報出是哪個元素、什麼顏色。
+ */
+function runRule2() {
+  console.log('\n── 第 2 條：各頁型的容器是否讓背景透上來 ──');
+  console.log('用 computed style 而非像素 —— 量測遮罩 visibility:hidden 會把 view');
+  console.log('自己的底色一起藏掉，像素法在這裡只會給出恆真的 0.0%（詳見原始碼註解）。\n');
+
+  // 從 view 容器往上走到 .app-container，逐層取 computed background-color。
+  // 不透明（alpha ≥ 0.02）的那一層就是會蓋掉漏光與顆粒的兇手。
+  // 門檻不取 0：Obsidian 有些層用 rgba(x,y,z,0.01) 之類的極淡疊色，
+  // 那在 luma 13 的底上位移不到 0.3，不值得當成違規。
+  //
+  // 最後另外查 canvas 元素（graph / canvas view 用它作畫）：它不是 CSS 背景，
+  // 而是自己畫的一張圖，透明與否看的是 canvas 自己的 background-color。
+  //
+  // 模板內不得出現 // 行註解 —— 下面的 replace 會把整段壓成一行，
+  // 行註解會把它後面的所有程式碼一起吃掉，得到的錯誤是
+  // 「Unexpected end of input」，完全看不出成因。說明一律寫在模板外。
+  const Q = `(()=>{
+    const a = document.querySelector(".workspace-leaf.mod-active .workspace-leaf-content");
+    if (!a) return JSON.stringify({ err: "沒有作用中的窗格" });
+    const bad = [];
+    const seen = [];
+    let el = a;
+    while (el && el !== document.documentElement) {
+      const bg = getComputedStyle(el).backgroundColor;
+      const m = bg.match(/rgba?\\(([^)]+)\\)/);
+      const p = m ? m[1].split(",").map(Number) : null;
+      const alpha = p ? (p.length > 3 ? p[3] : 1) : 0;
+      const tag = el.tagName.toLowerCase() +
+        (el.className && typeof el.className === "string"
+          ? "." + el.className.trim().split(/\\s+/).slice(0, 2).join(".") : "");
+      seen.push(tag);
+      if (alpha >= 0.02) bad.push({ tag, bg });
+      if (el.classList && el.classList.contains("app-container")) break;
+      el = el.parentElement;
+    }
+    const c = a.querySelector("canvas");
+    return JSON.stringify({
+      type: a.getAttribute("data-type"),
+      bad, depth: seen.length,
+      canvasBg: c ? getComputedStyle(c).backgroundColor : null,
+    });
+  })()`.replace(/\s*\n\s*/g, '');
+
+  const results = [];
+  const opened = [];
+  try {
+    results.push({ want: 'markdown', ...evalJSON(Q), matched: true });
+    for (const t of VIEW_TYPES) {
+      let v;
+      try { v = openViewType(t); }
+      catch (e) { console.log(`  – ${t}：開啟失敗（${e.message}），跳過`); continue; }
+      opened.push(v);
+      results.push({ want: t, ...evalJSON(Q), matched: v.matched });
+    }
+  } finally {
+    for (const v of opened.reverse()) v.close();
+    activateMarkdownLeaf();
+  }
+
+  console.log('頁型        實際       層數  canvas 底色           不透明的祖先');
+  let bad = 0, unverified = 0;
+  for (const r of results) {
+    // 切換失敗的頁型不算驗過。setViewState 對未安裝的 view 不拋錯、
+    // 只是靜默留在 empty —— 那會讓「四種頁型」其實是四張一樣的空白頁。
+    if (!r.matched) {
+      unverified++;
+      console.log(`${r.want.padEnd(11)} ${String(r.type).padEnd(10)} ` +
+        `  —      —                     ⚠ 切換失敗，未驗`);
+      continue;
+    }
+    if (r.bad.length) bad++;
+    console.log(`${r.want.padEnd(11)} ${String(r.type).padEnd(10)} ` +
+      `${String(r.depth).padStart(4)}  ${String(r.canvasBg ?? '（無 canvas）').padEnd(21)} ` +
+      `${r.bad.length ? r.bad.map(b => `${b.tag} → ${b.bg}`).join('；') : '無 ✓'}`);
+  }
+
+  if (unverified) {
+    console.log(`\n⚠ ${unverified} 種頁型未能切換 —— 那不是通過，是沒驗到。`);
+    console.log('  canvas 需要 vault 裡有 .canvas 檔，bases 需要對應的核心外掛已啟用。');
+  }
+  console.log(`\n${results.length - bad - unverified} / ${results.length - unverified} ` +
+    `種頁型的容器鏈全透明`);
+  if (bad) {
+    console.log('\n✗ 上列元素會蓋掉漏光與顆粒。把它加進 10-background.css 的透明化清單。');
+  }
+  return bad === 0 && unverified === 0;
+}
+
 // ── 主流程 ──
 // 主文區沒有 markdown 窗格時自動開一個，量完關掉。這讓驗收不依賴
 
@@ -373,7 +562,13 @@ function runMatrix() {
 //
 // 矩陣模式額外強制開 vault 裡最長的一篇：第 2 條要捲動取三個位置，
 // 使用者當下開的若是短筆記就捲不動，那條會整片變成「未驗」。
-const tmpLeaf = ensureMarkdownLeaf(matrix ? { force: true, longest: true } : {});
+//
+// --rule2 不需要長文（它換的是頁型不是捲動位置），但仍要 force：它會開
+// graph / canvas 分頁再關掉，過程中作用中窗格會換人，借用使用者的窗格
+// 等於在他的工作區上進出。
+const needsOwnLeaf = matrix || rule2;
+const tmpLeaf = ensureMarkdownLeaf(
+  needsOwnLeaf ? { force: true, longest: matrix } : {});
 
 if (tmpLeaf.opened) console.log('臨時分頁   已開啟（量完自動關閉）');
 
@@ -388,15 +583,19 @@ try {
   installProbe();
   sleep(1200);
 
-  if (!matrix) {
+  if (matrix) {
+    ok = runMatrix();
+  } else if (grainSweep) {
+    ok = runGrainSweep();
+  } else if (rule2) {
+    ok = runRule2();
+  } else {
     console.log(`leaf       ${leaf.file}（.mod-root 內共 ${leaf.total} 個 markdown 窗格）`);
     if (dpr !== 1) {
       console.log(`⚠ DPR ${dpr} 探測模式 —— 粒徑判準以 device px 計，其餘條款照舊。`);
     }
     const r = runCell({ width, height, dpr });
     ok = r.fail === 0 && !r.leakDead;
-  } else {
-    ok = runMatrix();
   }
 } finally {
   removeProbe();

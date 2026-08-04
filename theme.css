@@ -238,7 +238,34 @@ body {
 
    1.25dppx（160px）與 2dppx（100px）本來就整除，改成 calc 不改變其計算值，
    一併寫成同一形式只為讓「為什麼這裡是 calc」的理由在六個斷點上一致，
-   不留下「看起來可以簡化」的誘因。 */
+   不留下「看起來可以簡化」的誘因。
+
+   ── 六個斷點的實測（3440×1440，判準 SD 6–14）──
+   Phase 2 只量過 1 與 1.5，其餘四個是「照同一公式寫的」而非量過的。
+   Phase 3 用 tools/verify.mjs --grain-sweep 補完，七個取樣點全過：
+
+     DPR    background-size   顆粒 SD
+     1      200px             7.65
+     1.25   160px             7.65
+     1.5    133.333px         7.65
+     1.75   114.286px         6.32   ← 餘裕最小
+     2      100px             7.65
+     2.5    80px              7.63
+     3      66.6667px         7.64
+
+   1.75 明顯低於其餘六點（6.32 vs 7.65），且距下限只剩 0.32。
+   這不是雜訊：其餘六點彼此相差不到 0.03，1.75 偏離了 40 倍的離散度。
+
+   成因是 7/4 這個比例本身。其餘 DPR 的補償後粒徑在 device px 上都能對齊到
+   整數或 1/2 像素（200/1=200、160×1.25=200、133.333×1.5=200），
+   而 114.286×1.75 的來源像素落在 device 網格的 1/4 相位上 ——
+   四個一循環，其中三個要靠插值分攤，高頻因此被削掉約 17%。
+   換言之這是「補償公式在此比例下只能做到這樣」的固有損失，不是寫錯。
+
+   仍然通過，故不特例處理：為單一斷點加一組魔術數字，會讓六個斷點的
+   理由不再一致，而下一個人無法從程式碼看出那個數字是量出來的還是猜的。
+   但這 0.32 的餘裕必須留在這裡 —— 若哪天顆粒 opacity 或材質有任何調整，
+   1.75 會是第一個跌破下限的斷點，而它在多數開發機上量不到。 */
 @media (min-resolution: 1.25dppx) and (max-resolution: 1.49dppx) {
   body { --kage-grain-size: calc(200px / 1.25); }
 }
@@ -520,6 +547,638 @@ html:not(:lang(zh)):not(:lang(ja)):not(:lang(ko)) body {
 .markdown-rendered strong,
 .cm-strong {
   font-weight: var(--bold-weight);
+}
+
+/* ─── 中英雙層標示（design.md §1.6）—— 本主題不實作 ───
+
+   §1.6 的「中文主標 + 英文副標」是 kit 的**網頁**語彙：那邊的標題是作者
+   手寫的 HTML，副標的譯名就寫在原始碼裡。Obsidian 的標題來自使用者的
+   markdown（`## 材質與顆粒`），純 CSS 變不出「Material & Grain」——
+   譯名是內容，不是樣式。
+
+   曾實作過一版 `.kage-en`（提供 class，讓使用者自己在標題裡手寫 span），
+   量測全部達標。但那要求每個想要副標的人手寫 HTML，等於把 kit 的網頁
+   寫法原封搬進筆記。**使用者裁決：媒介不同，此條不移植。**
+   完整量測數據與否決過的替代路徑記在 docs/phase-3.md。 */
+
+
+/* ═══ src/30-components.css ═══ */
+/* ─────────────────────────────────────────────────────────────
+   30-components.css — callout、標籤、表格、引用、程式碼、
+                       checkbox、按鈕、輸入
+
+   數值出處：kage-visual-kit spec/design.md §3–4、material.md §2.1–2.5。
+   PLAN.md §7 的關卡「對比度達 §5.6」指的是《Kage 設計語言指南》
+   §5.6；kit 把同一張表收進 material.md §2.4，兩份數字一致
+   （米白 15.5 / 11.0、強調色 3.98 / 2.85）。以下引 §2.4。
+
+   ── 這個檔案的中心約束 ──
+
+   §2.4 的表只列兩個前景色，而那句框引的禁令是**對著 #a95d35 說的**：
+
+     | 前景色           | 於基底 #0d0d0d | 於漏光峰值 #432513 |
+     | #eee4d5 米白正文 |    15.5 : 1    |      11.0 : 1      |
+     | #a95d35 強調色   |     3.98 : 1   |       2.85 : 1     |
+
+     > 深色背景上的橘棕文字只能用於大字級或非文字元素，且必須位於中央
+     > 暗區。版面若無法保證，改用 --color-text-on-dark 並以底線或符號
+     > 表達可互動性。
+
+   ── 那個「版面若無法保證」是條件句 ──
+
+   讀漏了條件句的前提，就會把整段話讀反。原文的結構是：
+
+     #a95d35 只能用於大字級或非文字元素，**且必須位於中央暗區**；
+     版面**若無法保證**，改用 #EEE4D5 並以底線或符號表達可互動性。
+
+   要保證的是「位於中央暗區」。而本主題**保證得了** —— Phase 2 第 8 條
+   量的正是正文欄覆蓋的背景：p99 luma 15.7–15.8、極差 3.2–3.3。
+   那條驗收不是我自訂的，它就是指南 §5.5 的分級判準：「正文欄位所覆蓋
+   的背景，luma 最大值須 ≤ 20 且欄內極差 ≤ 8」。漏光峰值 #432513 的
+   luma 是 42.1 —— 它從不落進正文欄，上表右欄是不會發生的情況。
+
+   前提成立，所以 fallback 條款不觸發，連結維持 #a95d35。
+
+   ── 對比的事實不隱瞞 ──
+
+   #a95d35 在基底上是 3.98:1，**低於 WCAG AA 正文的 4.5:1**。這是規格
+   自己做的取捨，不是實作疏忽：它在 §5.7 直接給了 --color-link: #a95d35，
+   並在同一份文件裡指定補償方式 —— §2.2「文字按鈕須搭配底線、箭頭或
+   幾何符號，不依賴色彩單獨傳達」、§5.6「Focus 須同時使用外框、底線或
+   形狀變化」。所以**底線不是裝飾，它是這個色能夠成立的前提條件**。
+   底線若被拿掉，這個色就不再合規。
+
+   探針因此不會讓 3.98 靜靜通過：它記為「已登記的規格偏離」，並且
+   **實際驗證補償措施存在**（該元素必須真的有 underline），
+   否則照樣算違規。見 probe-comp.mjs 的 DEVIATIONS。
+
+   ── 這裡曾經錯了兩次，方向相反 ──
+
+   第一次把連結改成米白，理由寫的是「實測連結 4.92:1，但正文欄會滑過
+   漏光區，而漏光區只剩 2.85:1」。**那兩個數字不是同一個顏色**：4.92 是
+   實測到的 #c4663e，2.85 是規格表裡 #a95d35 的值。拿 A 色的實測值去接
+   B 色的規格值，湊出一個對誰都不成立的結論。而且「正文欄會滑過漏光區」
+   是憑空寫的 —— Phase 2 第 8 條就是為了保證它不會。
+
+   第二次發現那個憑空假設之後，改成了 #db6f39（5.87:1）。數字是真的，
+   但**規格從沒授權這個用法**：§5.7 寫死 --color-link: #a95d35、
+   --color-link-hover: #db6f39，指南 §4 的狀態序列也明文「Default
+   #A95D35 → Hover #DB6F39，此順序適用於按鈕、**連結**、頁籤…」。
+   我把 Hover 的色搬去當 Default，等於把整條狀態序列往上挪一階，
+   然後引「§2.2 例外 3」當依據 —— 而例外 3 講的是 **Active 不得落到
+   pressed**，跟 Default 無關。是為了讓自己的選擇看起來有出處而挑的條文。
+
+   共同的病根：**先有結論，再去規格裡找像是支持它的句子**。
+   正確的順序是先把條款讀完整（含條件句的前提），再看數字。
+
+
+
+   ── 為什麼不覆寫 --accent-h/s/l ──
+
+   決策 8 說主題忽略使用者的強調色設定。最直接的做法是覆寫
+   --accent-h/s/l，讓 Obsidian 所有衍生變數自動跟上。但使用者若在
+   外觀設定改過強調色，Obsidian 會把它寫成 <body> 的**行內樣式** ——
+   行內樣式勝過任何樣式表，主題蓋不掉（Phase 1 在 --font-text-override
+   上踩過同一件事）。
+
+   因此改為直接設**下游的具名變數**。多寫幾行，但不依賴一個沒驗過的
+   假設，而且更精確 —— 連結要換的不只是色相，還要帶上底線這個結構訊號。
+
+   ───────────────────────────────────────────────────────────── */
+
+body {
+  /* ── 圓角 ──
+     §3.1「圓角一律 1px（近乎直角）」。Obsidian 預設 4–8px，
+     那是現代 SaaS 的語彙，不是印刷的。 */
+  --radius-s: 1px;
+  --radius-m: 1px;
+  --radius-l: 2px;
+  --input-radius: 1px;
+  --button-radius: 1px;
+  --checkbox-radius: 1px;
+  --tag-radius: 1px;
+  --callout-radius: 1px;
+  --modal-radius: 2px;
+
+  /* ── 文字階層（§2.3）──
+     深色背景：主標題 text-on-dark、內文同色或 muted、
+     次要文字與日期編號用 muted 搭配較寬字距。 */
+  --text-normal: var(--kage-text-on-dark);
+  --text-muted: var(--kage-text-muted-on-dark);
+  /* faint 比 muted 更淡，用於行號、字數這類幾乎不讀的資訊。
+     不低於 muted 太多 —— 再淡就掉出可讀範圍。 */
+  --text-faint: #8a7d6d;
+  --text-on-accent: var(--kage-text-on-accent);
+  --text-error: var(--kage-state-error);
+  --text-success: var(--kage-state-success);
+  --text-warning: var(--kage-state-warning);
+
+  /* ── 連結：改變數源頭，不跟特異性纏鬥 ──
+     加了 `.cm-underline` 選擇器之後它仍是 #c4663e —— Obsidian 對
+     編輯模式連結的規則帶著 `.cm-s-obsidian` 前綴，特異性比我高。
+     堆更多選擇器可以贏，但每加一個都是在賭 Obsidian 下一版不改
+     class 名。改設 --link-color 就沒有這個問題：不論它用什麼選擇器、
+     幾層 span，讀的都是這個變數。涵蓋範圍也大得多。
+
+     色直接對應指南 §5.7 的兩個 token：
+       --color-link: #a95d35   → --kage-text-accent
+       --color-link-hover: #db6f39 → --kage-text-accent-hover
+     §4 的狀態序列「Default #A95D35 → Hover #DB6F39 → Pressed #7C4120」
+     明文「適用於按鈕、**連結**、頁籤…不需為個別元件另訂規則」。
+     照抄，不自行挪動階序。 */
+  --link-color: var(--kage-text-accent);
+  --link-color-hover: var(--kage-text-accent-hover);
+  --link-external-color: var(--kage-text-accent);
+  --link-external-color-hover: var(--kage-text-accent-hover);
+
+
+  --link-unresolved-color: var(--kage-text-muted-on-dark);
+  --link-unresolved-opacity: 1;
+  --link-decoration: underline;
+  --link-decoration-hover: underline;
+  --link-unresolved-decoration-style: dashed;
+  --link-unresolved-decoration-color: var(--kage-text-muted-on-dark);
+
+  /* ── 強調色（決策 8：忽略使用者的色相環設定）── */
+  --text-accent: var(--kage-text-accent);
+  --text-accent-hover: var(--kage-text-accent-hover);
+  --interactive-accent: var(--kage-accent-primary);
+  --interactive-accent-hover: var(--kage-accent-hover);
+  --background-modifier-border: var(--kage-border-on-dark);
+  --background-modifier-border-hover: var(--kage-border-accent);
+  --background-modifier-border-focus: var(--kage-focus-ring);
+
+  /* §3.8.1「左側 3px 直線帶狀態色」。Obsidian 預設 border-width 是 0
+     且四邊共用，所以這裡只設寬度，方位在下面的規則裡給。 */
+  --callout-border-width: 0px;
+  --callout-border-opacity: 1;
+  /* 預設是 lighten —— 在近黑底上做 lighten 混合會把 callout 底
+     整片提亮，且提亮量隨狀態色而異，等於每種 callout 有不同的
+     背景明度。normal 才讓 color-mix 的 20% 是它字面上的意思。 */
+  --callout-blend-mode: normal;
+
+  /* ── 表格（§3.5）── 無外框，只有橫線，表頭一道橘棕頂線。 */
+  --table-border-color: var(--kage-border-on-dark);
+  --table-header-background: transparent;
+  --table-row-alt-background: transparent;
+  --table-row-background-hover: rgb(238 228 213 / 4%);
+
+  /* ── 程式碼（§3.7）──
+     「行內程式碼只換字族與顏色，不換底色 —— 避免在正文裡製造色塊。」
+     Obsidian 預設就是 transparent，維持。 */
+  --code-background: transparent;
+  --code-normal: var(--kage-text-muted-on-dark);
+
+  /* ── 引用（§3.6）── */
+  --blockquote-border-color: var(--kage-accent-primary);
+  --blockquote-color: var(--kage-text-muted-on-dark);
+  --blockquote-background-color: transparent;
+
+  /* ── checkbox（§3.8）── */
+  --checkbox-color: var(--kage-accent-primary);
+  --checkbox-color-hover: var(--kage-accent-hover);
+  --checkbox-border-color: var(--kage-border-on-dark);
+  --checkbox-border-color-hover: var(--kage-border-accent);
+  --checkbox-marker-color: var(--kage-text-on-accent);
+}
+
+/* ═══ 連結：#a95d35 + 底線 ═══
+
+   §5.7 的 --color-link 就是這個色。3.98:1 低於 WCAG AA 正文的 4.5:1，
+   規格是知情的 —— 它同時要求「文字按鈕須搭配底線、箭頭或幾何符號，
+   不依賴色彩單獨傳達」（§2.2）。**底線是這個色的成立條件，不是裝飾**，
+   所以下面每一條規則都帶著它，而且探針會驗證它真的在。
+
+   前提「必須位於中央暗區」由 Phase 2 第 8 條保證（正文欄 p99 luma
+   15.7 ≤ 20）—— 那條驗收正是指南 §5.5 的同一個判準。 */
+
+/* .cm-underline 是編輯模式**內層**的 span：`[[內部連結]]` 渲染成
+   .cm-hmd-internal-link 包著 .cm-underline，色是設在內層的。
+   第一版漏了它 —— 外層換了色，實際顯示仍是 Obsidian 的 #c4663e，
+   而探針的固定選擇器只看外層，兩邊都說通過。
+   是全域違規掃描抓到的，不是我看出來的。 */
+.markdown-rendered a,
+.cm-link,
+.cm-hmd-internal-link,
+.cm-underline,
+.cm-url {
+  color: var(--kage-text-accent);
+  text-decoration: underline;
+  text-decoration-color: var(--kage-text-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* Hover：色走 §4 序列的下一階 #db6f39，**同時**把底線加粗到 2px。
+   §4.3 要求每個狀態都要有結構訊號，不得只改色相 —— 所以兩者都做，
+   不是二擇一。用加粗而非位移：位移會讓正文行高抖動。 */
+.markdown-rendered a:hover,
+.cm-link:hover,
+.cm-underline:hover,
+.cm-hmd-internal-link:hover {
+  color: var(--kage-text-accent-hover);
+  text-decoration-color: var(--kage-text-accent-hover);
+  text-decoration-thickness: 2px;
+}
+
+
+
+/* 未解析的連結（指向不存在的筆記）：不能只靠變淡，那與 muted 文字
+   難以區分。用虛線底線 —— 結構訊號，不是色彩訊號。 */
+.markdown-rendered a.is-unresolved,
+.cm-hmd-internal-link.is-unresolved {
+  color: var(--kage-text-muted-on-dark);
+  text-decoration-style: dashed;
+  text-decoration-color: var(--kage-text-muted-on-dark);
+}
+
+/* ═══ 標籤 tag ═══
+
+   §3.3「區塊內的分類標籤走 --mono 11px .12em --color-text-muted-on-dark」。
+   規格給的是 mono + muted，不是橘棕 —— 標籤是編目資訊（結構性輔助），
+   §0 不變量 1 要它不主導視覺。改掉 Obsidian 預設的橘棕膠囊是因為
+   **§3.3 直接指定了另一組值**，不是因為對比 —— 它的 #c4663e 有 4.92:1，
+   對比這關本來就過。真正另外違規的是那個 2em 圓角（§3.1「圓角一律
+   1px」明令的大圓角底板）。 */
+
+.markdown-rendered a.tag,
+.cm-hashtag {
+  font-family: var(--kage-mono);
+  font-size: 0.6875em;      /* §3.3 的 11px ÷ 16 */
+  letter-spacing: 0.12em;
+  color: var(--kage-text-muted-on-dark);
+  background: transparent;
+  border: 1px solid var(--kage-border-on-dark);
+  border-radius: 1px;
+  padding: 1px 6px;
+  text-decoration: none;
+}
+
+.markdown-rendered a.tag:hover {
+  color: var(--kage-text-on-dark);
+  border-color: var(--kage-border-accent);
+  text-decoration: none;
+}
+
+/* 編輯模式的 tag 由兩個相鄰 span 組成（cm-formatting-hashtag 是那個
+   `#`，cm-hashtag-end 是文字）。分開給邊框會畫出兩個框，所以只有
+   起始段給左邊框、結束段給右邊框。 */
+.cm-hashtag-begin { border-right: none; padding-right: 0; }
+.cm-hashtag-end   { border-left: none;  padding-left: 0; }
+
+/* ═══ callout：13 種內建 → 指南的 5 色（決策 8）═══
+
+   壓縮映射的依據是語意分群，不是隨意配對。壓成 5 色仍能分辨 13 種，
+   因為 §5.3 要求的是「色 + 圖示 + 標題文字」三重編碼，色只是其中一重。
+
+   ── 為什麼設 --callout-color 而不是 --callout-note ──
+
+   第一版在 body 設了 13 個 --callout-<type>。實測結果是**一半生效、
+   一半沒有**：warning、success、quote 換了色，note 與 danger 原封不動
+   （仍是 #027aff 藍與 #fb464c 紅）。
+
+   線索在 tmp/vars.mjs 的輸出：note、abstract、failure、danger 這四個
+   變數讀回來是**空字串**，而其餘九個有值。也就是說 Obsidian 對這幾型
+   根本沒有 --callout-<type> 這個中介變數，而是在
+   `.callout[data-callout="note"]` 上直接寫死 --callout-color。
+   我設的 --callout-note 沒有任何東西去讀它，於是靜默失效。
+
+   直接設 --callout-color 就繞過整條 alias 鏈：不管 Obsidian 內部
+   怎麼對映，最終讀的都是這個變數。屬性選擇器的特異性 (0,2,0) 也
+   穩定高於 app.css 的同類規則。
+
+   別名要一起列（summary/tldr 等）—— 使用者寫 `> [!tldr]` 時
+   data-callout 就是 "tldr"，漏掉就會掉回 Obsidian 的預設色。 */
+
+/* 資訊藍 */
+.callout[data-callout="note"],
+.callout[data-callout="info"],
+.callout[data-callout="todo"],
+.callout[data-callout="abstract"],
+.callout[data-callout="summary"],
+.callout[data-callout="tldr"] {
+  --callout-color: var(--kage-state-info);
+}
+
+/* 成功綠 */
+.callout[data-callout="tip"],
+.callout[data-callout="hint"],
+.callout[data-callout="important"],
+.callout[data-callout="success"],
+.callout[data-callout="check"],
+.callout[data-callout="done"] {
+  --callout-color: var(--kage-state-success);
+}
+
+/* 警告赭黃 */
+.callout[data-callout="question"],
+.callout[data-callout="help"],
+.callout[data-callout="faq"],
+.callout[data-callout="warning"],
+.callout[data-callout="caution"],
+.callout[data-callout="attention"] {
+  --callout-color: var(--kage-state-warning);
+}
+
+/* 錯誤磚紅 */
+.callout[data-callout="failure"],
+.callout[data-callout="fail"],
+.callout[data-callout="missing"],
+.callout[data-callout="danger"],
+.callout[data-callout="error"],
+.callout[data-callout="bug"] {
+  --callout-color: var(--kage-state-error);
+}
+
+/* 中性橘棕：example 與 quote 不是狀態，是體例。 */
+.callout[data-callout="example"],
+.callout[data-callout="quote"],
+.callout[data-callout="cite"] {
+  --callout-color: var(--kage-accent-primary);
+}
+
+/* 左側 3px 直線帶狀態色。
+   §3.8.1 明文：「狀態色的低透明度底一律用 color-mix(in srgb,
+   var(--color-state-*) 20%, transparent)，不得寫 rgb 字面值。」 */
+.callout {
+  border-radius: 1px;
+  border: none;
+  border-left: 3px solid var(--callout-color);
+  background-color: color-mix(in srgb, var(--callout-color) 20%, transparent);
+  padding: var(--kage-space-4) var(--kage-space-5);
+  mix-blend-mode: normal;
+}
+
+/* 標題走無襯線：它是結構標籤，不是閱讀內容（§1.1）。
+   顏色用 text-on-dark 而非狀態色 —— 狀態色已經由左側直線與圖示
+   表達，標題再上一次色只會讓 4.47:1 的對比問題（Obsidian 預設的
+   實測值）留在原地。 */
+.callout-title {
+  font-family: var(--kage-sans);
+  font-size: 0.9375em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--kage-text-on-dark);
+  padding: 0;
+}
+
+/* 圖示保留狀態色 —— 它是非文字元素，不受 §2.4 的字級限制。
+   §5.3 要求的三重編碼（色 + 圖示 + 文字）由此成立。 */
+.callout-icon,
+.callout-icon svg {
+  color: var(--callout-color);
+}
+
+.callout-content {
+  color: var(--kage-text-on-dark);
+}
+
+/* ═══ 表格（§3.5）═══
+   無外框，只用橫向分隔線，表頭加一道橘棕頂線。 */
+.markdown-rendered table,
+.table-editor {
+  border-collapse: collapse;
+  border: none;
+  border-top: 2px solid var(--kage-border-accent);
+  width: 100%;
+}
+
+.markdown-rendered th,
+.markdown-rendered td,
+.table-editor th,
+.table-editor td {
+  border: none;
+  border-bottom: 1px solid var(--kage-border-on-dark);
+  padding: var(--kage-space-3) var(--kage-space-2);
+}
+
+/* 表頭是結構性標籤：無襯線、不加粗、muted 色（§3.5）。
+   規格給 .28em 字距 + uppercase，但那是**拉丁大寫標籤**的節奏 ——
+   中文表頭套上去會把字距撐開成散字。這裡取 .12em，與 §3.3 的分類
+   標籤同級；uppercase 只對拉丁有意義，對中文是空操作，故保留。 */
+.markdown-rendered th,
+.table-editor th {
+  font-family: var(--kage-sans);
+  font-size: 0.8125em;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--kage-text-muted-on-dark);
+}
+
+.markdown-rendered td,
+.table-editor td {
+  font-variant-numeric: tabular-nums;   /* §1.4 */
+}
+
+/* ═══ 引用區（§3.6）═══
+
+   §3.6 說引用是「泛黃信紙的主場」，material.md §2.5 也允許紙張用在
+   引用區。**但本階段不做紙張版**，理由有二：
+
+     ① 紙張表面需要自己的顆粒層（§5.2「不得呈現完全均勻的純色」），
+        而顆粒與紙張材質是 Phase 8（70-light.css）的範圍。現在鋪一塊
+        純色米黃，等於做出一個規格明文禁止的東西。
+     ② 引用在筆記裡的出現頻率無法預估。§2.5 給紙張的預算是「累計面積
+        不超過整頁 25%」，而 CSS 量不到面積 —— 一篇全是引用的筆記會
+        直接撐破預算，且不會有任何錯誤訊息。
+
+   所以這裡走深色 + 左側橘棕直線，把紙張版留到 Phase 8 連同材質一起做。 */
+.markdown-rendered blockquote {
+  border: none;
+  border-left: 3px solid var(--kage-accent-primary);
+  background: transparent;
+  margin-left: 0;
+  padding: var(--kage-space-2) var(--kage-space-5);
+  color: var(--kage-text-muted-on-dark);
+  font-style: normal;   /* 斜體中文是合成的，不是真正的字體 */
+}
+
+/* ═══ 程式碼（§3.7）═══
+   行內只換字族與色，不換底色。區塊給深底 + 1px 框。 */
+.markdown-rendered code,
+.cm-inline-code {
+  color: var(--kage-text-muted-on-dark);
+  background: transparent;
+}
+
+.markdown-rendered pre,
+.HyperMD-codeblock {
+  background-color: var(--kage-bg-deep);
+  border: 1px solid var(--kage-border-on-dark);
+  border-radius: 1px;
+}
+
+.markdown-rendered pre code {
+  color: var(--kage-text-on-dark);
+}
+
+/* ═══ checkbox（§3.8）═══
+   原生控制項必須改寫，否則瀏覽器預設樣式會破壞整套材質。 */
+.markdown-rendered input[type="checkbox"],
+input.task-list-item-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--kage-border-on-dark);
+  border-radius: 1px;
+  background-color: var(--kage-surface-dark);
+  cursor: pointer;
+  position: relative;
+  top: 2px;
+}
+
+.markdown-rendered input[type="checkbox"]:checked,
+input.task-list-item-checkbox:checked {
+  background-color: var(--kage-accent-primary);
+  border-color: var(--kage-accent-pressed);
+}
+
+/* 勾的符號自己畫。原生的 marker 在 appearance:none 之後不會出現，
+   不畫的話「已完成」與「未完成」只剩底色差 —— 違反 §5.3。 */
+.markdown-rendered input[type="checkbox"]:checked::after,
+input.task-list-item-checkbox:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--kage-text-on-accent);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+/* 已完成項目的文字：Obsidian 預設會加刪除線與變淡。保留變淡，
+   刪除線交給使用者的 snippet —— 中文刪除線在小字級下會壓到字身。 */
+.markdown-rendered .task-list-item.is-checked {
+  color: var(--kage-text-muted-on-dark);
+}
+
+/* ═══ 按鈕（§3.1）═══
+
+   Obsidian 的按鈕在 modal、設定與檔案總管的標頭。
+   §3.1：圓角 1px、sans、12px、600、.16em 字距、大寫。
+   「同一畫面最多一個實心主要按鈕」是 §2.5 的預算 1 —— CSS 管不到
+   數量，那由 Obsidian 自己的版面決定，這裡只確保 .mod-cta 是唯一
+   帶實心橘底的類別。 */
+button,
+.clickable-icon,
+input[type="button"],
+input[type="submit"] {
+  border-radius: 1px;
+  font-family: var(--kage-sans);
+  letter-spacing: 0.04em;
+}
+
+/* 一般按鈕走外框式：中性邊框 + 米白字（§4.2 例外 1 —— 結構性元件的
+   未選取狀態用中性色，強調色只出現在選取與主要操作上）。 */
+button:not(.mod-cta):not(.mod-warning) {
+  background-color: transparent;
+  border: 1px solid var(--kage-border-on-dark);
+  color: var(--kage-text-on-dark);
+  box-shadow: none;
+}
+
+button:not(.mod-cta):not(.mod-warning):hover {
+  border-color: var(--kage-border-accent);
+  color: var(--kage-text-on-dark);
+  background-color: transparent;
+}
+
+/* 主要按鈕：實心橘底。文字用 paper-light（§2.1 明文「高亮紙張…
+   實心橘按鈕的文字色」），它在 #a95d35 上有足夠對比，
+   且不是純白 —— 純白在這套語言裡不出現。 */
+button.mod-cta,
+.mod-cta {
+  background-color: var(--kage-accent-primary);
+  border: 1px solid var(--kage-accent-pressed);
+  color: var(--kage-text-on-accent);
+  box-shadow: none;
+}
+
+button.mod-cta:hover,
+.mod-cta:hover {
+  background-color: var(--kage-accent-hover);
+  color: var(--kage-text-on-accent);
+}
+
+button.mod-warning,
+.mod-warning {
+  background-color: var(--kage-state-error);
+  border: 1px solid var(--kage-accent-pressed);
+  color: var(--kage-text-on-accent);
+}
+
+/* ═══ 輸入（§3.8）═══
+   surface-dark 底 + 1px border-on-dark 框，圓角 1px，serif 14px。 */
+input[type="text"],
+input[type="search"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+textarea,
+select,
+.dropdown {
+  background-color: var(--kage-surface-dark);
+  border: 1px solid var(--kage-border-on-dark);
+  border-radius: 1px;
+  color: var(--kage-text-on-dark);
+  box-shadow: none;
+}
+
+/* Hover 換框色（§4.2 表單欄位那列）。 */
+input[type="text"]:hover,
+input[type="search"]:hover,
+textarea:hover,
+select:hover,
+.dropdown:hover {
+  border-color: var(--kage-accent-hover);
+}
+
+/* ═══ 互動狀態的結構訊號（§4.3、§4.4）═══
+
+   §4.3 是硬性的：「上表只列色彩。每個狀態都必須另有結構訊號，
+   否則違反不變量 #3。」Focus 那列特別註明「不得只改色相」。 */
+:focus-visible {
+  outline: 2px solid var(--kage-focus-ring);
+  outline-offset: 3px;
+}
+
+button:active,
+.mod-cta:active {
+  transform: translateY(1px);
+}
+
+button:disabled,
+button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ═══ 高對比模式（§4.4）═══
+
+   forced-colors 下系統會覆寫所有自訂色與背景 —— 包含整個材質層。
+   那正是這套語言最脆弱的時候：顆粒與漏光全部消失，如果元件的邊界
+   本來是靠色差表達的，就會整片糊在一起。所以結構邊界必須自己撐住。 */
+@media (forced-colors: active) {
+  .callout,
+  .markdown-rendered table,
+  .markdown-rendered pre,
+  button,
+  input[type="text"],
+  textarea,
+  select,
+  input.task-list-item-checkbox {
+    border: 1px solid ButtonText;
+  }
+
+  :focus-visible {
+    outline: 2px solid Highlight;
+  }
 }
 
 
