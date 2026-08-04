@@ -1,0 +1,466 @@
+/* ─────────────────────────────────────────────────────────────
+   40-chrome.css — 外框介面（Sidebars, Ribbon, Tabs, Status bar,
+                  Titlebar, Nav tree, Command palette, Modals）
+
+   數值與設計原則出處：
+   - spec/design.md §1.1（結構性輔助走 --kage-sans）、§3.1（圓角 1px）、
+     §3.2（選取狀態靠文字色、短線、底線或位置偏移，不得使用大型彩色膠囊背景）、
+     §4.2 例外 1（結構性元件未選取用中性色）、例外 2（當前項目是持續狀態，
+     用 --kage-accent-primary 加底線或短線）、§4.5/§5.2（150ms cubic-bezier(.2,0,0,1) 回饋動效）。
+   - spec/material.md §1.2（非全幅容器不套用中央沉暗，只用表面色加顆粒層；
+     捲動容器／側欄／modal 用 position: absolute/sticky 錨定顆粒，不得用 fixed）、
+     不變量 2/3（顆粒不可削弱，normal 混合）、不變量 6（背景明度天花板，.mod-root
+     內部不透明 Fill 會吞掉 luma 預算）。
+   - docs/phase-4.md（改變數源頭優先，同時輔以選擇器；不可用 --kage-text-faint 於文字）。
+
+   ── 核心決策與踩坑紀錄 ──
+
+   ① .mod-root 內部的分頁列（.workspace-tab-header-container）嚴禁使用
+      不透明的 #29241e 大面積填色。驗收量測框 .mod-root 不含左右側欄，
+      若分頁列填滿 #29241e，會讓 luma ≥ 48 的面積直接超過 4% 上限。
+      因此分頁列採全透明背景 + 底部 1px 分隔線。#29241e 僅用於側欄與 modal。
+
+   ② 解決 is-active 的白色膠囊：
+      Obsidian 預設在選取分頁與檔案樹項目上塗上一層 oklch 白底膠囊，違反 §3.2。
+      此處改走 §4.2 例外 2：分頁選取時背景維持透明，下方畫 2px 的橘棕色底線
+      （--kage-accent-primary）；檔案樹選取項目則於左側加 2px 橘棕色指示線。
+
+   ③ 解決 .workspace-tab-header-inner-title 的 3.6:1 低對比問題：
+      Obsidian 預設未選取分頁文字為 #8a7d6d（--kage-text-faint），對比只有 3.6:1。
+      依合規要求，小字對比須 ≥ 4.5:1。未選取分頁改用 --kage-text-muted-on-dark
+      （#bba893，8.45:1）。
+
+      選取態**不用**強調色當文字 —— 初版寫了 --kage-accent-primary，探針量到
+      2.58:1／3.98:1。material.md §2.4 的界線是「深色背景上的橘棕文字只能用於
+      大字級或非文字元素」，13px 分頁標題兩者皆非。改為米白文字 + 2px 強調底線：
+      強調色移到底線（非文字元素，合於 §2.4），選取感由底線與提亮共同表達。
+
+      chrome 全層絕不使用 --kage-text-faint 於任何文字；探針另在側欄抓到
+      .nav-file-tag / .tree-item-flair / .search-empty-state / .tree-item-inner
+      四個仍吃 --text-faint 的鉤子，已於檔尾一併改掉。
+
+
+   ④ 側欄與 modal 的顆粒層錨定：
+      material.md §1.2 明確指明捲動容器與側欄若用 fixed 會錨到視窗而非容器。
+      因此 .mod-left-split、.mod-right-split、.modal 與 .prompt 上的顆粒層
+      一律使用 position: absolute; inset: 0; pointer-events: none; opacity: 0.10，
+      並以 normal 混合呈現，確保顆粒質感不因視窗捲動或視窗錨定失效而消失。
+   ───────────────────────────────────────────────────────────── */
+
+/* ═══ 改變數源頭（優先覆寫 Obsidian 內建變數）═══ */
+.theme-dark {
+  --bg-sidebar: var(--kage-surface-dark);
+  --sidebar-bg: var(--kage-surface-dark);
+
+  /* 分頁列：保持透明背景，防止侵蝕 .mod-root 4% luma 預算 */
+  --tab-container-background: transparent;
+  --tab-background-active: transparent;
+  --tab-outline-color: transparent;
+  /* 選取分頁的文字用米白而非強調色 —— #a95d35 在 13px 上只有 2.58–3.98:1，
+     material.md §2.4 也不允許它當小字級文字。強調色改由底線承載（見下方分頁區塊）。 */
+
+  --tab-text-color: var(--kage-text-muted-on-dark);
+  --tab-text-color-active: var(--kage-text-on-dark);
+  --tab-text-color-focused: var(--kage-text-on-dark);
+  --tab-text-color-focused-active: var(--kage-text-on-dark);
+
+
+  /* 檔案樹：取消膠囊底色，改用中性文字與選取高亮 */
+  --nav-item-background-active: transparent;
+  --nav-item-background-hover: rgb(238 228 213 / 4%);
+  --nav-item-color: var(--kage-text-muted-on-dark);
+  --nav-item-color-active: var(--kage-text-on-dark);
+  --nav-item-color-hover: var(--kage-text-on-dark);
+
+  --tree-item-background-active: transparent;
+  --tree-item-background-hover: rgb(238 228 213 / 4%);
+
+  /* 狀態列與標題列 */
+  --status-bar-background: transparent;
+  --status-bar-border-color: var(--kage-border-on-dark);
+  --status-bar-text-color: var(--kage-text-muted-on-dark);
+
+  --titlebar-background: transparent;
+  --titlebar-background-focused: transparent;
+  --titlebar-border-color: var(--kage-border-on-dark);
+  --view-header-border-color: var(--kage-border-on-dark);
+
+  /* 彈窗與命令面板 */
+  --prompt-border-color: var(--kage-border-on-dark);
+  --modal-border-color: var(--kage-border-on-dark);
+}
+
+/* ═══ 左右側欄（.mod-left-split / .mod-right-split）═══
+   依 material.md §1.2：非全幅容器用表面色 (#29241e) 加顆粒層。
+   顆粒層用 position: absolute 錨定在側欄容器內，非 fixed。 */
+.workspace-split.mod-left-split,
+.workspace-split.mod-right-split {
+  background-color: var(--kage-surface-dark);
+  position: relative;
+}
+
+.workspace-split.mod-left-split::after,
+.workspace-split.mod-right-split::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--kage-grain-opacity);
+  background-image: var(--kage-grain-url);
+  background-size: var(--kage-grain-size) var(--kage-grain-size);
+  mix-blend-mode: normal;
+}
+
+/* 側欄前景內容拉到顆粒層之上，防止阻擋與混淆 */
+.workspace-split.mod-left-split > *,
+.workspace-split.mod-right-split > * {
+  position: relative;
+  z-index: 1;
+}
+
+.workspace-split.mod-left-split {
+  border-right: 1px solid var(--kage-border-on-dark);
+}
+
+.workspace-split.mod-right-split {
+  border-left: 1px solid var(--kage-border-on-dark);
+}
+
+/* ═══ Ribbon 側邊按鈕列（.workspace-ribbon / .side-dock-ribbon）═══ */
+.workspace-ribbon,
+.side-dock-ribbon {
+  background-color: transparent;
+  border-right: 1px solid var(--kage-border-on-dark);
+}
+
+.side-dock-ribbon-action,
+.clickable-icon {
+  color: var(--kage-text-muted-on-dark);
+  border-radius: 1px;
+  transition: color 150ms cubic-bezier(0.2, 0, 0, 1),
+              background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.side-dock-ribbon-action:hover,
+.clickable-icon:hover {
+  color: var(--kage-text-on-dark);
+  background-color: rgb(238 228 213 / 4%);
+}
+
+.side-dock-ribbon-action.is-active {
+  color: var(--kage-accent-primary);
+  background-color: transparent;
+}
+
+/* ═══ 分頁列（.workspace-tab-header-container & .workspace-tab-header）═══
+   分頁列位於 .mod-root 內，必須保持透明背景（禁止大面積 #29241e 填色）。
+   選取狀態取消白色膠囊背景，改用 2px 橘棕底線指示（design.md §4.2 例外 2）。 */
+.workspace-tab-header-container {
+  background-color: transparent;
+  border-bottom: 1px solid var(--kage-border-on-dark);
+}
+
+.workspace-tab-header {
+  background-color: transparent;
+  color: var(--kage-text-muted-on-dark);
+  border-radius: 1px;
+  position: relative;
+  transition: color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* 修正 #8a7d6d 對比度過低 (3.6:1) 問題：改為 #bba893 (8.45:1) */
+.workspace-tab-header-inner-title {
+  color: var(--kage-text-muted-on-dark);
+  font-family: var(--kage-sans);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+}
+
+.workspace-tab-header:hover {
+  color: var(--kage-text-on-dark);
+}
+
+.workspace-tab-header:hover .workspace-tab-header-inner-title {
+  color: var(--kage-text-on-dark);
+}
+
+/* 選取分頁：無膠囊背景，下方 2px 強調色底線。
+   ── 整合時的實測修正 ──
+   worker 原本把選取分頁的**文字**也塗成 --kage-accent-primary，探針量到
+   2.58:1（在分頁列的 #37332d 上）與 3.98:1（在 #0d0d0d 上），兩者都低於 4.5。
+
+   §4.2 例外 2 說的是「用 accent-primary **加**底線或短線」，但 material.md
+   §2.4 同時限制：「深色背景上的橘棕文字只能用於大字級或非文字元素」——
+   13px 的分頁標題兩者都不是。（§2.4 即 Phase 4 註解裡的《Kage 設計語言指南》§5.6，
+   同一張表的兩個編號；引用 kit 時要寫 kit 自己的節號。）
+
+   Phase 4 為「連結」登記過一筆 3.98 的偏離，那筆有 design.md §5.7 的
+   --color-link token 明文授權；分頁沒有對應條款，不能比照辦理 ——
+   那正是上一階段「挑對自己有利的條文」的錯法。
+
+   解法：讓強調色留在**底線**上（它是非文字元素，§2.4 允許），
+
+   文字改用米白 #eee4d5（15.45:1）。選取感由「底線 + 文字提亮」共同表達，
+   仍然滿足例外 2 的「加短線」，且不新增任何低對比例外。 */
+.workspace-tab-header.is-active {
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--kage-text-on-dark);
+}
+
+.workspace-tab-header.is-active .workspace-tab-header-inner-title {
+  color: var(--kage-text-on-dark);
+}
+
+
+.workspace-tab-header.is-active::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background-color: var(--kage-accent-primary);
+}
+
+.workspace-tab-header-inner-close-button {
+  color: var(--kage-text-muted-on-dark);
+  transition: color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.workspace-tab-header-inner-close-button:hover {
+  color: var(--kage-text-on-dark);
+}
+
+/* ═══ 檔案樹與導覽項目（.nav-file-title / .nav-folder-title / .tree-item-self）═══
+   未選取狀態使用中性色 #bba893；選取狀態取消白色膠囊背景，改為左側 2px 橘棕短線。 */
+.nav-file-title,
+.nav-folder-title,
+.tree-item-self {
+  font-family: var(--kage-sans);
+  font-size: 13px;
+  color: var(--kage-text-muted-on-dark);
+  border-radius: 1px;
+  transition: color 150ms cubic-bezier(0.2, 0, 0, 1),
+              background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.nav-file-title:hover,
+.nav-folder-title:hover,
+.tree-item-self:hover {
+  background-color: rgb(238 228 213 / 4%);
+  color: var(--kage-text-on-dark);
+}
+
+/* 選取狀態：無大型膠囊，文字高亮 + 左側 2px 強調色短線 */
+.nav-file-title.is-active,
+.nav-folder-title.is-active,
+.tree-item-self.is-active {
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--kage-text-on-dark);
+  border-left: 2px solid var(--kage-accent-primary);
+  padding-left: calc(var(--kage-space-2) - 2px);
+}
+
+/* ═══ 標題列與檢視頁標頭（.titlebar / .view-header / .view-header-title）═══ */
+.titlebar {
+  background-color: transparent;
+  border-bottom: 1px solid var(--kage-border-on-dark);
+  color: var(--kage-text-muted-on-dark);
+}
+
+.view-header {
+  background-color: transparent;
+  border-bottom: 1px solid var(--kage-border-on-dark);
+  color: var(--kage-text-muted-on-dark);
+}
+
+.view-header-title {
+  font-family: var(--kage-sans);
+  color: var(--kage-text-muted-on-dark);
+  font-weight: 600;
+}
+
+.view-header-title:focus,
+.workspace-leaf.mod-active .view-header-title {
+  color: var(--kage-text-on-dark);
+}
+
+/* ═══ 狀態列（.status-bar / .status-bar-item）═══ */
+.status-bar {
+  background-color: transparent;
+  border-top: 1px solid var(--kage-border-on-dark);
+  color: var(--kage-text-muted-on-dark);
+  font-family: var(--kage-sans);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-bar-item {
+  color: var(--kage-text-muted-on-dark);
+  transition: color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.status-bar-item:hover {
+  color: var(--kage-text-on-dark);
+}
+
+/* ═══ 命令面板與建議清單（.prompt / .suggestion-item）═══
+   表面色 #29241e + 顆粒層 (absolute 錨定) + 1px 邊框。 */
+.prompt {
+  background-color: var(--kage-surface-dark);
+  border: 1px solid var(--kage-border-on-dark);
+  border-radius: 1px;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 18%);
+  position: relative;
+  overflow: hidden;
+}
+
+.prompt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--kage-grain-opacity);
+  background-image: var(--kage-grain-url);
+  background-size: var(--kage-grain-size) var(--kage-grain-size);
+  mix-blend-mode: normal;
+}
+
+.prompt-input {
+  background-color: transparent;
+  color: var(--kage-text-on-dark);
+  border: none;
+  border-bottom: 1px solid var(--kage-border-on-dark);
+  font-family: var(--kage-sans);
+  position: relative;
+  z-index: 1;
+}
+
+.suggestion-item {
+  color: var(--kage-text-muted-on-dark);
+  font-family: var(--kage-sans);
+  border-radius: 1px;
+  position: relative;
+  z-index: 1;
+  transition: color 150ms cubic-bezier(0.2, 0, 0, 1),
+              background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* 選取的建議項：整合時修正 —— 原本用 12% 強調色底，那是「彩色膠囊」，
+   §3.2 明文禁止（「不得使用大型彩色膠囊背景」）。12% 的橘棕鋪滿整列，
+   顏色與面積都落在該條款要擋的東西上。改為與檔案樹一致的做法：
+   中性微弱疊層（米白 4%，無色相）+ 左側 2px 強調短線，
+   強調色只出現在短線上 —— 這才是 §4.2 例外 2 的「加短線」。 */
+.suggestion-item.is-selected {
+  background-color: rgb(238 228 213 / 4%);
+  color: var(--kage-text-on-dark);
+  border-left: 2px solid var(--kage-accent-primary);
+}
+
+
+.suggestion-note,
+.suggestion-flair {
+  color: var(--kage-text-muted-on-dark);
+  font-family: var(--kage-sans);
+  font-size: 11px;
+}
+
+/* ═══ 設定對話框（.modal / .modal-bg / .setting-item）═══
+   背景遮罩使用 --kage-bg-overlay；modal 容器使用 #29241e + absolute 顆粒層。 */
+.modal-bg {
+  background-color: var(--kage-bg-overlay);
+}
+
+/* 圓角 1px，不是 2px —— §3.1「圓角一律 1px（近乎直角）」沒有給 modal 例外，
+   而 modal 是全畫面最大的一塊表面，2px 在這個尺度上正好看得出來。 */
+.modal {
+  background-color: var(--kage-surface-dark);
+  border: 1px solid var(--kage-border-on-dark);
+  border-radius: 1px;
+
+  box-shadow: 0 1px 0 rgb(0 0 0 / 18%);
+  position: relative;
+  overflow: hidden;
+}
+
+.modal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--kage-grain-opacity);
+  background-image: var(--kage-grain-url);
+  background-size: var(--kage-grain-size) var(--kage-grain-size);
+  mix-blend-mode: normal;
+}
+
+.modal > *,
+.modal-content,
+.modal-header {
+  position: relative;
+  z-index: 1;
+}
+
+/* .setting-item 的圓角要明寫 —— 我原本只設了 border-bottom 與 padding，
+   探針量到 2px：Obsidian 的預設值從別處繼承進來，沒被覆蓋掉。
+   「沒寫」不等於「是 0」，這類遺漏只有量了才看得到。 */
+.setting-item {
+  border-bottom: 1px solid var(--kage-border-on-dark);
+  padding: var(--kage-space-4) 0;
+  border-radius: 1px;
+}
+
+
+.setting-item-name {
+  color: var(--kage-text-on-dark);
+  font-family: var(--kage-sans);
+  font-weight: 600;
+}
+
+.setting-item-description {
+  color: var(--kage-text-muted-on-dark);
+  font-family: var(--kage-sans);
+  font-size: 13px;
+}
+
+/* ═══ 設定 modal 的左側頁籤 ═══
+   探針抓到：選取頁籤只有 6.7% 的白色底，沒有任何結構訊號 ——
+   §4.2 例外 2 要求「加底線或短線」，只靠背景色不算數（和分頁、檔案樹同一條）。
+   統一成本檔一貫的做法：左側 2px 強調短線 + 文字提亮。 */
+.vertical-tab-nav-item {
+  color: var(--kage-text-muted-on-dark);
+  font-family: var(--kage-sans);
+  border-radius: 1px;
+  transition: color 150ms cubic-bezier(0.2, 0, 0, 1),
+              background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.vertical-tab-nav-item.is-active {
+  background-color: rgb(238 228 213 / 4%);
+  color: var(--kage-text-on-dark);
+  border-left: 2px solid var(--kage-accent-primary);
+}
+
+/* ═══ #8a7d6d（--kage-text-faint，3.83:1）的殘餘據點 ═══
+   探針在側欄 #29241e 上量到這幾個元素仍吃 Obsidian 的 --text-faint：
+   .nav-file-tag 9px、.tree-item-flair 12px、.search-empty-state 13px、
+   .tree-item-inner（「未連結但提及本筆記的檔案」）13px。
+
+   它們不是我寫的規則漏掉，而是**變數源頭在別處** —— Obsidian 的 --text-faint
+   本身就是 #8a7d6d。改那個變數會波及正文層（Phase 3/4 的驗收建立在既有值上），
+   所以只在 chrome 的範圍內把這幾個鉤子改掉。
+
+   9px 的 .nav-file-tag 另有一個問題：它比 §3.3 的最小字級還小，
+   但那是 Obsidian 的既有版式，不在本階段的改動範圍 —— 只修對比。 */
+.nav-file-tag,
+.tree-item-flair,
+.search-empty-state,
+.tree-item-inner {
+  color: var(--kage-text-muted-on-dark);
+}
+
