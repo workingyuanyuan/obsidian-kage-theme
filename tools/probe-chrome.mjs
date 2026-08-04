@@ -23,8 +23,9 @@
 //   ⑤ chrome 文字用無襯線 (design.md §1.1)
 //   ⑥ 圓角一律 1px（border-radius ≤ 2px）(design.md §3.1)
 //   ⑦ 佈局完整性：主題不得改變 chrome 版面（側欄/modal 頂部不得出現空白）
-
+//   ⑧ 頂端錨定：工作區必須從視窗最頂端開始（抓「整體被下推」，⑦ 抓不到這類）
 //
+
 // 用法：node tools/probe-chrome.mjs
 
 import { makeCli } from './lib/obs.mjs';
@@ -480,6 +481,37 @@ const SCAN = `
 
     const layoutResults = LAYOUT_TARGETS.map(([l, c, k]) => checkLayout(l, c, k));
 
+    // ── 檢查 ⑧：頂端錨定 —— 工作區必須從視窗最頂端開始 ──
+    //
+    // 這條也是事後補的，而且是⑦漏掉之後才補的：⑦ 上線後，使用者仍回報
+    // 頂部有空白。原因是 ⑦ 量的是「容器頂端 → 內部第一塊內容」的相對距離，
+    // 當**整個容器連同內容一起被往下推**時，那個相對距離仍然是 0。
+    //
+    // 實際缺陷：10-background.css 為了讓前景蓋過背景層，對 .titlebar 下了
+    // position: relative。Obsidian 的 titlebar 原生是 fixed（z-index 30，
+    // 本來就在背景之上，那條規則整個是多餘的），改成 relative 後它開始佔位，
+    // 把分頁列、側欄、狀態列連同整個工作區一起下推 39px。
+    // ⑦ 對此完全沉默：分頁列相對它父層仍然貼齊。
+    //
+    // 教訓：量「相對距離」抓不到「整體位移」。要抓得到，判準必須錨在
+    // 一個不會跟著移動的參考點 —— 這裡用視窗座標系（rect.top 相對 viewport）。
+    const ANCHOR_TARGETS = [
+      ['主區分頁列', '.mod-root .workspace-tab-header-container'],
+      ['左側欄分頁列', '.mod-left-split .workspace-tab-header-container'],
+      ['工作區', '.workspace'],
+    ];
+    const anchorResults = ANCHOR_TARGETS.map(([label, sel]) => {
+      const el = document.querySelector(sel);
+      if (!el) return { label, found: false };
+      const top = Math.round(el.getBoundingClientRect().top);
+      return { label, found: true, top, pass: top <= 4 };
+    });
+    // 一併回報 titlebar 的定位方式：它是這類缺陷最可能的來源，
+    // 一旦不是 fixed/absolute 就代表它開始佔位了。
+    const tbEl = document.querySelector('.titlebar');
+    const titlebarPos = tbEl ? getComputedStyle(tbEl).position : null;
+
+
 
     // ── 清除/關閉開過的 Modal ──
     try {
@@ -527,8 +559,11 @@ const SCAN = `
       lumaBudgetResult,
       fontResults,
       radiusResults,
-      layoutResults
+      layoutResults,
+      anchorResults,
+      titlebarPos
     });
+
 
 
   } catch(e) {
@@ -695,8 +730,27 @@ try {
   }
   console.log('');
 
+  // ⑧ 頂端錨定檢查
+  console.log('⑧ 頂端錨定檢查 (工作區必須從視窗最頂端開始；抓「整體被下推」)');
+  console.log('--------------------------------------------------------------------------------');
+  console.log(`titlebar 定位方式: ${res.titlebarPos || '(找不到)'}` +
+    (res.titlebarPos && !['fixed', 'absolute'].includes(res.titlebarPos)
+      ? '  ← 已脫離覆蓋層而開始佔位，會把整個版面下推' : ''));
+  console.log('元素                視窗 top  判定');
+  for (const a of (res.anchorResults || [])) {
+    if (!a.found) {
+      console.log(`${pad(a.label, 18)}—         ⚠ 找不到元素，未驗證`);
+      continue;
+    }
+    const state = a.pass ? '✓ 合格' : '✗ 違規';
+    if (!a.pass) hasViolation = true;
+    console.log(`${pad(a.label, 18)}${padS(a.top + 'px', 6)}    ${state}`);
+  }
+  console.log('');
+
   console.log('════════════════════════════════════════════════════════════════════════════════');
   if (hasViolation) {
+
 
     console.log('報告結語：發現 Chrome 層有違反設計規格之項目，驗收不合格 (exitCode = 1)');
     process.exitCode = 1;

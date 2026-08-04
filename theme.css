@@ -301,13 +301,28 @@ body {
   background-size: var(--kage-grain-size) var(--kage-grain-size);
 }
 
-/* 前景必須坐在背景兩層之上。 */
+/* 前景必須坐在背景兩層之上。
+   注意：這裡不能用 `position: relative` 一律套用。
+   Obsidian 的 .titlebar 預設是 position: absolute —— 它是**覆蓋層**，
+   不佔正常流的高度。改成 relative 會讓它佔住自己的 39px，
+   把分頁列、側欄、狀態列連同整個工作區一起往下推 39px
+   （實測：tabHeader.top 0 → 39、status-bar.top 1413 → 1452）。
+
+   而 titlebar 根本不必列進來：實測它原生就是 position: fixed、z-index: 30，
+   早已高於背景兩層（z-index: 0）。當初那條 z-index: 1 不只多餘，
+   方向還是反的 —— 真要生效等於把它從 30 降到 1。
+   在 Windows 上分頁列與視窗控制鈕共用頂部這一列，titlebar 是只負責
+   右側按鈕與拖曳區的覆蓋層，所以它一佔位就會多擠出一整行。
+
+   與側欄那次是同一個教訓的不同面向：為了視覺層級去改 position，
+   代價會落在版面上。先量原生值，再決定要不要碰。 */
 .theme-dark .horizontal-main-container,
-.theme-dark .status-bar,
-.theme-dark .titlebar {
+.theme-dark .status-bar {
   position: relative;
   z-index: 1;
 }
+
+
 
 /* ── 為什麼漏光級別不隨頁型自動切換（決策 9 的實作結論）──
 
