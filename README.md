@@ -5,7 +5,8 @@ Obsidian 佈景主題。把 **Kage 視覺設計語言**（暗色復古影像色�
 
 ![Kage 暗色模式](screenshot.png)
 
-需要 Obsidian **1.5.0** 以上。
+需要 Obsidian **1.5.0** 以上，且**安裝檔**（設定 → 關於 → Installer version）
+不早於 **1.4.5**。後面那條的理由在〈已知限制〉第六節，是量出來的。
 
 ---
 
@@ -155,6 +156,34 @@ Obsidian 的「外觀 → 強調色」是完整色相環，主題**忽略它**�
   才可能不超標。那不是「非預設所以由使用者取捨」，是任何設定下都必然
   違規，所以不做。
 
+### 六、版本下限：應用版本擋不住的那一半
+
+主題唯一的硬性引擎需求是 CSS 的 `color-mix(in srgb, …)`，需要 **Chromium ≥ 111**。
+它不是為了方便才用的 —— 設計語言 §3.8.1 明文規定「狀態色的低透明度底一律用
+`color-mix(in srgb, …)`，不得寫 rgb 字面值」。
+
+問題是 Obsidian 的 Chromium 由**安裝檔版本**決定，而自動更新只換 asar、
+不換 Electron 殼。也就是說應用版本可以是 1.12，Chromium 卻停在幾年前 ——
+而 `manifest.json` 沒有任何欄位能表達安裝檔需求。`minAppVersion` 擋不住這個。
+
+Electron 25.8.0（Chromium 114）是隨 Obsidian **1.4.5** 的安裝檔進來的，
+所以只要安裝檔不早於 1.4.5 就滿足。`minAppVersion` 保守設在 1.5.0；
+主題讀取的 Obsidian 變數（`--color-accent`、`--callout-color`、
+`--font-text-override` 等 8 個）全部是 1.0 就有的，沒有更新的相依。
+
+擋不住的就量出來。`node tools/neg-colormix.mjs` 把 `color-mix(` 改成一個
+不存在的函式名 —— 自訂屬性在舊引擎裡是**寬鬆解析**的，整段 token 照樣存得
+進去，等到 `var()` 代入時才失效，所以這不是近似，是同一個失效機制。實測：
+
+| 項目 | 正常引擎 | 舊引擎 |
+| --- | --- | --- |
+| 程式碼語法色 | 六階分層 | 全部退回正文色（單色，仍可讀） |
+| `==高亮==` 底 | 橘棕 30% | **透明 —— 高亮看不見** |
+| callout 底 | 狀態色 20% | 透明（左側 3px 色條還在，仍分得出型別） |
+
+第二條是功能性損失，不只是變醜。若你的安裝檔早於 1.4.5，重新下載
+安裝檔即可 —— vault 與設定不受影響。
+
 ---
 
 ## 開發與驗收
@@ -172,6 +201,7 @@ node tools/probe-decor.mjs     # 裝飾預算與可見性
 node tools/probe-layout.mjs    # 與**預設佈景**比對版面幾何
 node tools/lint-tokens.mjs     # 每個 var(--kage-*) 都有定義
 node tools/lint-settings.mjs   # @settings 與 CSS 的交叉稽核
+node tools/neg-colormix.mjs    # 模擬舊引擎（無 color-mix）並量出降級後果
 ```
 
 探針會暫時改動執行中的 Obsidian（視窗尺寸覆寫、量測遮罩、臨時分頁），

@@ -544,3 +544,52 @@ Phase 5 已登記。Phase 5 當時 exit 0，依它自己記下的第三個前提
 這是同一個教訓的第三次：Phase 8 的塵點面積比（0.375 / 0.916 / 0.500）、
 Phase 8 的紙張飽和度（95.47% 違規）、以及這次。
 **門檻架在量化雜訊的尺度上，量到的就是雜訊。**
+
+---
+
+## minAppVersion 的驗證（Phase 9 後補）
+
+`manifest.json` 原本寫著 `minAppVersion: 1.5.0`，但那是一個沒有依據的
+宣稱 —— 所有量測都跑在這台機器的 Obsidian 1.12.7 / Chromium 142 上，
+從來沒有任何一次在 1.5.0 上跑過。
+
+### 靜態相依清單
+
+| 相依 | 需要 | 出處 |
+|---|---|---|
+| `color-mix(in srgb, …)` | Chromium ≥ 111 | 設計語言 §3.8.1 明文規定狀態色底一律用它 |
+| `:where()` | Chromium 88 | 降特異度 |
+| `:focus-visible` | Chromium 86 | 焦點環 |
+| `min()` / `inset` | Chromium 79 / 87 | 版面 |
+| 讀取的 Obsidian 變數 8 個 | Obsidian 1.0 | `--color-accent(-1)`、`--callout-color`、`--bold-weight`、`--font-text-override` / `-theme` / `--font-default`、`--color-state-*` |
+
+`oklch()` 只出現在註解裡（描述 Obsidian 的預設值），沒有進宣告。
+沒有任何相依比 Obsidian 1.0 更新 —— **綁住下限的是引擎，不是應用版本**。
+
+Electron 25.8.0（Chromium 114）隨 Obsidian **1.4.5** 的安裝檔進來。
+1.5.0 因此是保守值，成立但不精確。
+
+### `minAppVersion` 表達不了的那一半
+
+Obsidian 的 Chromium 由**安裝檔版本**決定，自動更新只換 asar。應用版本
+1.12 配上幾年前的安裝檔是合法狀態，而 manifest 沒有欄位能表達安裝檔需求。
+
+### 量出降級後果（`tools/neg-colormix.mjs`）
+
+擋不住就量。把 `color-mix(` 改名成不存在的函式 —— 自訂屬性是寬鬆解析，
+舊引擎同樣存得進去、同樣在 `var()` 代入時才 invalid at computed-value
+time，所以這是同一個失效機制，不是近似。
+
+| 項目 | 正常引擎 | 舊引擎 |
+|---|---|---|
+| 程式碼 keyword | `srgb 0.590 0.609 0.616` | `rgb(238,228,213)` ＝退回繼承的正文色 |
+| `==高亮==` 底 | `srgb 0.663 0.365 0.208 / 0.3` | `rgba(0,0,0,0)` |
+| callout 底 | 狀態色 20% | 透明（左側 3px 色條仍在） |
+
+程式碼變單色是分層損失，仍可讀（15.5:1）；**高亮底變透明是功能性損失**，
+`==高亮==` 在舊引擎上完全看不見。兩者都寫進 README。
+
+工具本身自足：注入 → 量 → 還原 → 再量一次確認回得來。
+第一版量到「一切正常」，看起來像模擬失敗 —— 真因是
+`requestLoadTheme()` 非同步，量的還是舊樣式表。改成輪詢到樣式表真的換掉。
+這是 Phase 8 那個「時好時壞的規律其實是時序」的同一類錯。
