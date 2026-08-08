@@ -1,0 +1,180 @@
+/* ─────────────────────────────────────────────────────────────
+   50-views.css — graph / canvas / bases 三種檢視的色彩（Phase 6）
+
+   PLAN.md 決策 9 把這三者判為 **B 結構型**。B 級的「不套中央沉暗構圖、
+   改用表面色加顆粒層」在本主題**已經自動成立** —— 漏光是畫在
+   .app-container::before 的單一 fixed 層（決策 4 視窗錨定），
+   leaf 層級根本拿不到它（見 10-background.css 檔尾那段長註解）。
+   所以 Phase 6 只處理顏色，不碰背景層。
+
+   ── 通過條件的措辭要修正 ──
+
+   PLAN.md §7 把 Phase 6 的關卡寫成「色相不越出 18–30°」。**照字面執行
+   會判掉本主題自己的調色盤。** 實測各 token 的色相：
+
+     #eee4d5 米白正文      36.0°      #bba893 次要文字   31.5°
+     #e8dfcf 內容紙張      38.4°      #d8c8aa 泛黃信紙   39.1°
+     #6b7350 狀態成功      73.7°      #9a7433 狀態警告   37.9°
+     #9c4a3c 狀態錯誤       8.8°      #5c6b78 狀態資訊  207.9°
+
+   八個都在帶外，而它們全部是規格明文指定的：紙張色見指南 §5.2 調色盤，
+   四個狀態色見 §5.3「成功用低飽和橄欖綠，警告用暗赭黃，錯誤用低飽和
+   磚紅，資訊用低飽和灰藍」。
+
+   18–30° 那條的正確出處是 §6.4 第 7 條，原文限定在「**背景像素**色相
+   僅落在 18–30° 或 180–192°，或飽和度 < 0.08」—— 它是**背景層**的條款，
+   不是全域調色盤的條款。前景色本來就有自己的一套（§5.3）。
+
+   因此本階段的實際判準是兩段式，與本檔案配套的 tools/probe-views.mjs
+   照這個判：
+
+     ① 顏色出自 Kage 調色盤（68 個 --kage-* token 的實際值）→ 合格
+     ② 不在調色盤內 → 才要求落在 18–30° / 180–192°，或彩度 < 12
+
+   ② 的彩度門檻與 lib/bg.mjs 的像素判準同源：8-bit 捨入下，chroma < 12
+   的像素色相會因 ±1 而跳好幾度，拿它判色相是在量捨入誤差。
+
+   ── 為什麼不是「把所有東西都塗成橘棕」──
+
+   指南 §5.1：「色彩層級依賴明度差異 —— 同一橘棕色系以深淺、面積與
+   透明度區分狀態，不引入互不相關的強調色。」關鍵是**區分仍要成立**。
+   graph 的節點型別與 canvas 的六個使用者色都是**語意類別**，使用者靠
+   它們分辨東西；全部壓成同一個橘棕等於刪功能，不是套用設計語言。
+
+   所以作法是：在暖色家族內用**明度**拉開差距，語意真的對得上 §5.3
+   四個狀態色時才動用那四個。
+   ───────────────────────────────────────────────────────────── */
+
+
+/* ═══ Graph ═══
+
+   ── 為什麼 graph 不能只靠 DOM 驗收 ──
+
+   關聯圖是畫在 <canvas> 上的（Obsidian 用 pixi 繪製），節點顏色由 JS 在
+   初始化時**讀走 CSS 變數**再進 WebGL。getComputedStyle 對節點毫無用處，
+   DOM 上根本沒有節點元素。因此 probe-views.mjs 對 graph 走像素路徑：
+   截圖 → 取 leaf 矩形 → 對有彩度的像素做色相直方圖。
+
+   附帶後果：**改了變數之後 graph 不會自己重畫。** 探針必須關掉再開
+   （或切換 view）才量得到新色。實測直接改變數後截圖，量到的仍是舊色。 */
+
+body {
+  /* 節點：一般筆記。米灰，是圖上數量最多的東西，不該搶眼。 */
+  --graph-node: var(--kage-fg-muted);
+  --graph-text: var(--kage-fg);
+
+  /* 連線。§5.3「邊框：深色背景上用低透明度米白、灰米或 #A95D35」。
+     Obsidian 預設 #3f3f3f 是中性灰 —— 彩度 0 所以不算違規，但它讓
+     整張圖偏冷，與暖色底不搭。改用米白低透明度。 */
+  --graph-line: var(--kage-border);
+
+  /* 標籤節點。§5.2 次要強調色的用途明列「導覽標記、箭頭、進度、
+     裝飾線條，限小面積高辨識度元件」—— 圖上的標籤節點正是這種東西。 */
+  --graph-node-tag: var(--kage-accent-secondary);
+
+  /* 附件節點。附件是「文件」，用泛黃信紙色，讀起來就是一張紙。
+     色相 39.1°，在 18–30° 之外，但它是 §5.2 調色盤裡的
+     --color-paper-letter，屬判準 ①。 */
+  --graph-node-attachment: var(--kage-paper-letter);
+
+  /* 未解析節點：連了但檔案還不存在。應該最不顯眼。
+     用 --kage-dust（#424242，中性無彩）—— 彩度 0 直接滿足判準 ②，
+     而且「塵點」正是「還不是實體」的語彙。
+     Obsidian 預設是 #8a7d6d，那個值在本主題裡是 30-components.css 寫死的
+     --text-faint，**不是 token**（探針會抓到它），且對比只有 3.83:1。 */
+  --graph-node-unresolved: var(--kage-dust);
+
+  /* 作用中／聚焦節點。§5.2：「高亮橘色 #DB6F39：Hover、Focus 外框、
+     **作用中項目**、短暫高亮。僅互動回饋，不作靜態背景。」聚焦節點
+     逐字落在「作用中項目」上。
+
+     這是本階段最要緊的一條：Obsidian 預設值是
+       hsl(calc(258 - 3), calc(88% * 1.02), calc(66% * 1.15))
+     —— 它從 --accent-h 推導，而決策 8 只改了下游具名變數、**沒有**
+     覆寫 --accent-h（理由見 30-components.css：使用者改過強調色時
+     Obsidian 會寫成 body 的行內樣式，主題蓋不掉）。於是紫色從這個
+     漏口流回畫面：實測解析出 #a68af9，色相 255.1°。 */
+  --graph-node-focused: var(--kage-accent-hover);
+}
+
+
+/* ═══ Canvas ═══ */
+
+body {
+  /* 基準色：未指定顏色的卡片邊框與連線。 */
+  --canvas-color: var(--kage-border);
+  --canvas-card-label-color: var(--kage-fg-muted);
+
+  /* 點陣底紋。§2「非對稱裝飾結構……應像印刷版面的一部分」。
+     用 hairline 讓它退到材質層級，不與內容爭。 */
+  --canvas-dot-pattern: var(--kage-hairline);
+
+  /* ── 六個使用者色 ──
+     這六個是使用者手動指派給卡片的分類色，Obsidian UI 上就是六顆色球。
+     它們**必須維持可區分**，否則使用者的分類全毀。
+
+     四個對得上 §5.3 明列狀態色的就用狀態色，剩下兩個回到暖色家族的
+     兩端（主強調與深橘棕），靠明度拉開：
+       #9c4a3c luma 100 · #a95d35 luma 111 · #9a7433 luma 120
+       #6b7350 luma 110 · #5c6b78 luma 104 · #7c4120 luma 76
+
+     明度相近的幾個靠色相區分，而那些色相全部是規格授權的。 */
+  --canvas-color-1: var(--kage-state-error);      /* 預設紅   #fb464c */
+  --canvas-color-2: var(--kage-accent-primary);   /* 預設橙   #e9973f */
+  --canvas-color-3: var(--kage-state-warning);    /* 預設黃   #e0de71 */
+  --canvas-color-4: var(--kage-state-success);    /* 預設綠   #44cf6e */
+  --canvas-color-5: var(--kage-state-info);       /* 預設青   #53dfdd */
+  --canvas-color-6: var(--kage-accent-pressed);   /* 預設紫   #a882ff */
+}
+
+
+/* ═══ Bases ═══ */
+
+body {
+  /* 選取態的儲存格底。Obsidian 預設
+       color-mix(in oklch, hsl(258, 88%, 66%) 10%, transparent)
+     —— 又一個 --accent-h 的紫色漏口（實測解析為色相 240.1°）。
+
+     改用主強調色的低透明度混合。§5.2 的互動狀態序列裡，「選取」是
+     持續狀態而非按下狀態，用 --kage-accent-primary 而非 pressed。 */
+  --bases-table-cell-background-selected:
+    color-mix(in srgb, var(--kage-accent-primary) 12%, transparent);
+
+  /* Obsidian 這兩個預設是 color-mix(… white 6.7% …)。
+     §5.3 明文「禁止純白、純黑與高飽和色」，即使只有 6.7% 也是把純白
+     引進調色盤 —— 改用米白，混出來才是暖的。 */
+  --bases-table-header-background-hover:
+    color-mix(in srgb, var(--kage-fg) 7%, transparent);
+  --bases-table-summary-background-hover:
+    color-mix(in srgb, var(--kage-fg) 7%, transparent);
+
+  /* 篩選輸入框：預設 #2e2e2e 是中性灰，彩度 0 故不違規，但它與側欄的
+     #29241e 並排時會讀成「髒掉的深棕」。統一到表面色。 */
+  --bases-filter-input-background: var(--kage-surface);
+}
+
+
+/* ── 三種檢視共用：容器不自帶不透明底 ──
+
+   B 級的「表面色 + 顆粒」由全域層承擔（10-background.css 的
+   .app-container::before / ::after）。這裡只確保三個 view 的根容器
+   不塞一層自己的不透明底把它蓋掉。
+
+   不寫 !important —— 官方指南明文反對，理由是使用者無法再用 snippet
+   覆寫（見 PLAN.md §2）。這幾條靠的是 theme.css 在 app.css 之後載入
+   的層疊順序，特異性刻意保持在單一 class。 */
+.workspace-leaf-content[data-type="graph"] .view-content,
+.workspace-leaf-content[data-type="localgraph"] .view-content,
+.workspace-leaf-content[data-type="canvas"] .view-content,
+.workspace-leaf-content[data-type="bases"] .view-content {
+  background-color: transparent;
+}
+
+/* graph 與 canvas 的浮動控制面板是「非全幅容器」（§6.3），
+   走表面色 + 細框，不套漏光。 */
+.graph-controls,
+.canvas-controls,
+.canvas-card-menu {
+  background-color: var(--kage-surface);
+  border: 1px solid var(--kage-border);
+}
