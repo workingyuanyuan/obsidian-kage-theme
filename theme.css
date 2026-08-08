@@ -1,7 +1,7 @@
 /* GENERATED — 由 tools/build.mjs 產出，請勿直接編輯。
    來源為本倉庫的 src/*.css，直接改這個檔會被下次 build 靜默蓋掉。
 
-   Kage v1.0.0
+   Kage v1.0.1
    設計語言與顆粒素材源自 kage-visual-kit。 */
 
 /* 顆粒源：kage-visual-kit assets/grain-200.png
@@ -1959,6 +1959,82 @@ button[aria-disabled="true"] {
   --pdf-background: var(--kage-surface);
   --pdf-sidebar-background: var(--kage-surface);
   --pdf-page-background: var(--kage-paper-light);
+}
+
+/* ═══ 被更高特異度綁回透明變數的浮層 ═══
+
+   上面那組變數覆寫解決的是「浮層讀變數」的情況。但 app.css 還有另一批規則
+   **直接**把 background 寫成 var(--background-primary/-secondary)，而且選擇器
+   比主題的 `.menu, .popover, .suggestion-container`（0,1,0）更具體 ——
+   於是主題那條安靜地落敗，浮層照樣透明。
+
+   這個 bug 出現三次，每次都是使用者用眼睛發現的：Phase 5 的右鍵選單、
+   Phase 8 的淺色設定面板、以及這次的左側搜尋建議清單（`.suggestion-container`
+   有主題規則，但 `.suggestion-container.mod-search-suggestion`（0,2,0）勝出，
+   把它綁回 --background-secondary，也就是 transparent）。
+
+   前三次的修法都是補一條規則。第四次改成先問「還有幾個」——
+   `tools/lint-float.mjs` 掃出 app.css 全部 27 條同類規則，其中 15 條沒被覆蓋。
+   下面這些就是那份清單，不是逐個目擊而來的。
+
+   選擇器逐字照抄 app.css。特異度相同時由載入順序決勝，主題永遠後載入，
+   所以「同名」就足以贏，不必往上加特異度 —— 官方明文要求低特異性選擇器。 */
+.suggestion-container.mod-search-suggestion,
+.cm-tooltip.cm-tooltip-autocomplete,
+.canvas-menu,
+.canvas-submenu,
+.theme-dark .canvas-card-menu,
+.graph-controls.is-close,
+.workspace-split:not(.mod-root) .graph-controls.is-close,
+.modal-sidebar-inner,
+.modal.mod-scrollable .modal-button-container,
+.popover.hover-popover > .markdown-embed[data-type="footnote"].mod-empty,
+.workspace .mod-root .workspace-tabs.mod-stacked .workspace-tab-container .workspace-tab-header {
+  background-color: var(--kage-surface);
+}
+
+/* 搜尋建議清單的**內層**要留透明，不能一起塗成表面色 ——
+   外層 .suggestion-container 的顆粒是 z-index: -1 的 ::after，內層若自帶
+   不透明背景就會整片蓋掉它，面板變成一塊沒有顆粒的純色（§5.2 禁止）。
+   外層已經不透明了，內層本來就不需要自己的底色。 */
+.suggestion-container.mod-search-suggestion .suggestion {
+  background-color: transparent;
+}
+
+/* 需要自己顆粒層的是「獨立浮層」。.modal-sidebar-inner 與 .modal-button-container
+   在 .modal 內、搜尋建議在 .suggestion-container 內，那兩層已經鋪過顆粒，
+   再鋪一次會疊成兩倍強度。堆疊分頁的標題列是 chrome 條，不是面板。 */
+.cm-tooltip.cm-tooltip-autocomplete,
+.canvas-menu,
+.canvas-submenu,
+.theme-dark .canvas-card-menu,
+.graph-controls.is-close {
+  isolation: isolate;
+}
+
+.cm-tooltip.cm-tooltip-autocomplete::after,
+.canvas-menu::after,
+.canvas-submenu::after,
+.theme-dark .canvas-card-menu::after,
+.graph-controls.is-close::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--kage-grain-opacity);
+  background-image: var(--kage-grain-url);
+  background-size: var(--kage-grain-size) var(--kage-grain-size);
+  mix-blend-mode: normal;
+}
+
+/* 嵌入區塊的 hover 回饋。app.css 把它綁在 --background-secondary 上，
+   那個變數是透明的 —— 於是滑過去完全沒有反應。這不是文字互疊那類問題
+   （區塊在筆記內，透明只會露出筆記背景），但「互動狀態不可見」同樣是缺陷。
+   用與檔案樹、建議項一致的中性微弱疊層，不引入新的視覺語彙。 */
+.file-embed.mod-generic:hover,
+.file-embed.mod-empty:hover {
+  background-color: var(--kage-tint-hover);
 }
 
 /* ═══ 設定對話框（.modal / .modal-bg / .setting-item）═══
