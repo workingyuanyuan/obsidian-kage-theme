@@ -37,9 +37,23 @@ export function resolveObsidian() {
   return first.trim();
 }
 
+/**
+ * 單次 CLI 呼叫的逾時（毫秒）。
+ *
+ * 沒有這個上限時，`Page.captureScreenshot` 這類會**等畫格**的呼叫在畫面
+ * 靜止時不會回來 —— 不是回舊圖、不是報錯，是永遠掛著。本專案為此反覆
+ * 損失過整輪量測（症狀：探針停在某一節、沒有任何輸出、必須手動 kill，
+ * 事後單獨呼叫又完全正常）。有了逾時，同樣的情況會變成一則可讀的錯誤，
+ * 而且 finally 會照常還原 snippet 與視窗覆寫。
+ *
+ * 120 秒遠大於任何正常呼叫（實測 eval 數十毫秒、截圖 1.5–3.3 秒）。
+ */
+export const CLI_TIMEOUT_MS = 120_000;
+
 export function makeCli(obsidian = resolveObsidian()) {
   const cli = (...argv) =>
-    execFileSync(obsidian, argv, { encoding: 'utf8', maxBuffer: 1 << 28 });
+    execFileSync(obsidian, argv,
+      { encoding: 'utf8', maxBuffer: 1 << 28, timeout: CLI_TIMEOUT_MS });
 
   /** 小段程式碼走 IPC。回傳 "=> " 之後那段原始文字。 */
   const evalRaw = (code) => {
@@ -86,6 +100,48 @@ export function makeCli(obsidian = resolveObsidian()) {
       rmSync(scriptPath, { force: true });
       rmSync(outPath, { force: true });
     }
+  };
+
+  /**
+   * 讓渲染器持續產生畫格，回傳 stop()。**截圖前必須先開。**
+   *
+   * ── 問題 ──
+   * `Page.captureScreenshot`（預設 fromSurface: true）會**等一個新畫格**。
+   * 而 Chromium 對看不見或沒有東西在動的頁面不會產生畫格，於是這個呼叫
+   * 不是回舊圖、不是報錯，是**永遠不回來**。本專案為此反覆損失整輪量測。
+   *
+   * 量測時特別容易踩到，因為遮罩 snippet 把畫面上幾乎所有東西都
+   * `visibility: hidden` 了 —— 連游標閃爍與狀態列時鐘都不再重繪，
+   * 畫面完全靜止。也就是說「量測」這個動作本身製造了觸發條件。
+   *
+   * ── 試過但沒用的 ──
+   *   Page.setWebLifecycleState {state:'active'}      逾時
+   *   Emulation.setFocusEmulationEnabled {enabled}    逾時
+   *   fromSurface: false                             逾時
+   *   captureBeyondViewport: true                    時好時壞
+   *   注入 DOM 變更「敲」一下重繪                       時好時壞
+   *
+   * 「時好時壞」有個誤導性的規律：失敗一次之後下一次往往會成功，
+   * 於是很容易把功勞算在中間那個動作上。實測連拍四張才分得出來 ——
+   * 真正的變因是**前一次逾時**，不是那些 nudge。
+   *
+   * ── 有用的 ──
+   * `Page.startScreencast`。DevTools 自己就是靠它在背景分頁上取畫面：
+   * 它會強制合成器持續產生畫格。開著之後連拍四張全部成功，
+   * 而且從 1.5–3.3 秒降到 0.3–0.4 秒。
+   *
+   * 串流本身不必接收 —— CLI 是一次一個請求的模型，畫格事件沒有人收，
+   * 但「持續產生畫格」這個副作用正是我們要的。
+   */
+  const keepFramesAlive = () => {
+    try {
+      cdp('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+    } catch (e) {
+      console.error(`⚠ Page.startScreencast 失敗：${e.message.split('\n')[0]}`);
+      console.error('  截圖可能會卡住不回來。請讓 Obsidian 視窗露出後重跑。');
+      return () => {};
+    }
+    return () => { try { cdp('Page.stopScreencast'); } catch { /* 已停 */ } };
   };
 
   const cdp = (method, params) => {
@@ -280,7 +336,7 @@ export function makeCli(obsidian = resolveObsidian()) {
     return r;
   };
 
-  return { cli, evalRaw, evalJSON, runScript, cdp,
+  return { cli, evalRaw, evalJSON, runScript, cdp, keepFramesAlive,
            ensureMarkdownLeaf, paneCount, setLeafCount, scrollTo, openViewType };
 
 }

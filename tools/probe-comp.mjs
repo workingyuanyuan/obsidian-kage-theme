@@ -162,8 +162,19 @@ const SCAN = `
     const hex = (c) => "#" + [c.r,c.g,c.b].map(v =>
       Math.round(v).toString(16).padStart(2,"0")).join("");
 
-    // 沿祖先鏈往上合成，直到不透明。底是 --kage-bg-global。
-    const BASE = { r:13, g:13, b:13, a:1 };   // #0d0d0d
+    // 沿祖先鏈往上合成，直到不透明。底是該介質的**合成**基色。
+    //
+    // 這個常數不能只有暗色那一個。元件的背景幾乎全是 transparent，
+    // 合成鏈最後一定落到這裡 —— 拿 #0d0d0d 去接紙張模式的深色墨，
+    // 量出來是 #29241e on #0d0d0d = 1.26:1，整張表全紅，
+    // 而畫面上是深墨寫在米白紙上。那不是低對比，是量錯了底。
+    //
+    // 兩個值都取**疊完顆粒之後**的合成值，因為那才是文字實際坐在上面的
+    // 顏色：暗色 #000000 疊 normal 顆粒得 13/13/13；紙張 #f0e8da 疊
+    // multiply 顆粒得 228/220/207（推導見 spec/light.md §2）。
+    const PAPER = document.body.classList.contains("theme-light");
+    const BASE = PAPER ? { r:228, g:220, b:207, a:1 }
+                       : { r:13,  g:13,  b:13,  a:1 };
     const effBg = (el) => {
       const stack = [];
       let n = el;
@@ -410,13 +421,38 @@ try {
   toPreview();
   results['閱讀 preview'] = runScript(SCAN);
 } finally {
+  // ── 收拾自己：刪臨時筆記，並把作用中窗格交還給 markdown ──
+  //
+  // 還原作用中窗格不是禮貌問題，是正確性問題。本探針 detach 掉自己的
+  // 分頁之後，作用中窗格會落在一個非 markdown 的 leaf 上。下一支探針
+  // （probe-type.mjs）的 ensureMarkdownLeaf 只檢查「.mod-root 裡有沒有
+  // markdown leaf」——有就不開新的，**但也不會把它設為作用中**。於是
+  // probe-type 量到的 .cm-sizer 寬度是 0，整份報表變成「0 / 7 個字級通過」，
+  // 看起來像排印層壞了。
+  //
+  // 實測可穩定重現：
+  //   probe-type 單獨連跑兩次       → exit 0、exit 0
+  //   probe-comp → probe-type      → exit 1（欄寬 0px）
+  //
+  // detach() 要單獨 try —— 它拋錯時，後面的刪檔與還原整段都不會執行。
+  // （同一個形狀的 bug 在 probe-views.mjs 上讓臨時 .canvas 檔留在 vault 裡。）
   try {
-    evalJSON(
-      '(()=>{const l=window.__kageCompLeaf;delete window.__kageCompLeaf;if(l)l.detach();' +
+    const r = evalJSON(
+      '(()=>{const l=window.__kageCompLeaf;delete window.__kageCompLeaf;' +
+      'try{if(l)l.detach()}catch(e){}' +
       'const f=app.vault.getAbstractFileByPath(' + JSON.stringify(REL) + ');' +
-      'if(f)app.vault.delete(f);return JSON.stringify({ok:1})})()'
+      'if(f)app.vault.delete(f);' +
+      'const rt=document.querySelector(".mod-root");' +
+      'const ls=app.workspace.getLeavesOfType("markdown")' +
+      '.filter(x=>rt&&rt.contains(x.containerEl));' +
+      'if(ls.length)app.workspace.setActiveLeaf(ls[0],{focus:true});' +
+      'return JSON.stringify({ok:1,restored:ls.length>0})})()'
     );
-  } catch (e) { console.error(`⚠ 臨時筆記未清除：${e.message}`); }
+    if (!r.restored) {
+      console.error('⚠ .mod-root 裡沒有 markdown 窗格可還原 —— ' +
+        '下一支探針若依賴作用中窗格，請先自行開一篇筆記。');
+    }
+  } catch (e) { console.error(`⚠ 臨時筆記未清除或窗格未還原：${e.message}`); }
 }
 
 const pad = (v, n) => String(v).padEnd(n);

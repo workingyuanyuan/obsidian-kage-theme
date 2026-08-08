@@ -1,0 +1,225 @@
+/* ─────────────────────────────────────────────────────────────
+   70-light.css — 紙張模式
+
+   完整推導、逐條出處與所有已知偏離寫在 spec/light.md。這裡只放
+   「讀 CSS 時必須立刻知道」的那幾件事。
+
+   ── 這一層為什麼存在 ──
+   Obsidian 官方明文「Themes must support both schemes」，淺色不是選配。
+   而設計語言的不變量 8 寫的是「淺色紙張只作局部內容表面……不得取代
+   全域深色基底」，anti-patterns 更把「用 .surf--paper 當整頁背景」
+   列為壞例。**紙張模式正面違反這一條，而且無法迴避** ——
+   這是官方要求與設計語言的直接衝突，不是實作偷懶。
+   處理方式是 PLAN.md 決策 3：規格零發明，只翻轉方向。
+
+   ── 三個鏡像 ──
+   ① 繪製色與合成值。暗色繪製 #000000，疊完顆粒合成 #0d0d0d。
+      紙張繪製 --kage-paper-light #f0e8da，疊完 multiply 顆粒合成
+      228/220/207，而 --kage-paper-surface 是 232/223/207 ——
+      三個通道差 4/3/0。**調色盤本來就是照這個關係排的**，
+      紙張的繪製色與合成值同樣是盤內的兩個相鄰色，不是我挑的。
+   ② 光源方向。暗色是暖色漏光 screen 疊加、邊緣最亮；
+      紙張是泛黃 multiply 疊加、邊緣最暗。走光是底片現象、
+      泛黃是紙張現象，同一件事在兩種媒介上的表現。
+      幾何（錨點 104% 50% 與 -6% 88%、半徑、alpha、降階排程）
+      **一個數字都沒改**，改的只有顏色與混合模式。
+   ③ 驗收門檻。八條的數字全部保留，改讀成「與繪製基色的距離」——
+      暗色基色 luma 0，所以 32/48/80 恰好等於絕對明度；紙張基色
+      luma 232.7，同樣的距離就變成 200.7/184.7/152.7 的地板。
+      詳見 tools/lib/paper.mjs。
+
+   ── 一個必須量、不能推的地方 ──
+   顆粒在紙張上走 multiply（§1.2 的 .surf--paper::after 明文），
+   而 multiply 的振幅正比於底色**各通道**的值。紙張底色不是灰的
+   （240/232/218），所以三通道的絕對振幅必然差 9.2% ——
+   驗收第 5 條「三通道振幅差 < 5%」在紙張上用絕對值讀必然不過。
+   這不是實作缺陷，是「在有彩底色上做乘算」的算術結果：
+   相對振幅（振幅 ÷ 該通道底色）差 0.00%。paper.mjs 兩個都印。
+   ───────────────────────────────────────────────────────────── */
+
+/* ── 媒介別名：換墨色，不換規格 ──
+   六個角色 token 的定義見 00-tokens.css。這裡把它們指到紙張這一側的
+   調色盤 token —— 每一個都是 tokens.json 裡本來就有的值，沒有新顏色。 */
+.theme-light {
+  --kage-fg:            var(--kage-text-on-light);
+  --kage-border:        var(--kage-border-on-light);
+
+  /* ── 次要墨色要再壓暗一階 ──
+     調色盤的 --kage-text-muted-on-light #6f6559 在紙上只有 4.21:1、
+     在面板上 3.87:1，兩者都低於 4.5。探針在淺色下報 23 種元件低對比，
+     全部是這一個顏色。
+
+     指南對這個角色寫的是「低飽和深灰棕」，**沒有指定色碼**（使用者裁決），
+     所以往暗處走一階不違反規格。做法是在調色盤既有的兩個淺色側墨之間
+     插值，不引進新的色相或新的家族：
+
+       color-mix(text-on-light 25%, text-muted-on-light)
+         = #5e554a · luma 85.9 · 色相 32.7°（與原色**完全相同**）
+         · 飽和度 0.206（原 0.198，仍是低飽和深灰棕）
+         · 於紙張基底 5.41:1 · 於面板 4.98:1
+
+     取 25% 而不是剛好過線的 15%（面板 4.50，一點餘裕都沒有）：
+     截圖管線本身就會讓通道位移 ±1（見 spec/light.md §6），
+     而面板色日後若有任何調整，15% 會第一個掉出去。
+     與主墨 #29241e（luma 38.3）的距離仍有 47.6，層級差看得出來。 */
+  --kage-fg-muted:
+    color-mix(in srgb, var(--kage-text-on-light) 25%, var(--kage-text-muted-on-light));
+
+  /* 面板表面用 --kage-paper-surface（調色盤寫的用途就是「內容卡片、面板」）。
+     與基底的合成明度差 8.5（221.1 → 212.6）。看起來很小，但 Obsidian
+     自己的淺色佈景是 #ffffff → #f2f3f5，差 12.1 —— 同一個量級。
+     不用更暗的 --kage-paper-letter 是對比：壓暗後的次要墨在 letter 上是
+     4.00:1（過不了 4.5），在 surface 上是 4.98:1。 */
+  --kage-surface:       var(--kage-paper-surface);
+
+  /* 程式碼區塊：見 00-tokens.css 的說明。暗色側的 #050505 直接搬到紙上
+     是一塊近黑的洞（實測文字對比 1.33:1）—— Phase 9 的全場景驗收抓到的，
+     而它在暗色下完全正常，所以前八個階段都沒有人看見。 */
+  --kage-code-surface:  var(--kage-paper-surface);
+
+  /* 幾何細線與 hover 底色：同一個墨色的兩個 alpha。
+     紙張的墨色是 #7c4120（= --kage-accent-pressed，也是
+     --kage-border-on-light rgb(124 65 32 / 28%) 用的那個色）。
+     alpha 階梯 11% / 4% 與暗色完全相同。 */
+  --kage-hairline:      rgb(124 65 32 / 11%);
+  --kage-tint-hover:    rgb(124 65 32 / 4%);
+
+  /* 泛黃梯度的染色源。對應暗色的 --kage-leak-rgb 255 114 29。
+     值是 --kage-paper-letter #d8c8aa —— PLAN.md 決策 3 把紙張的
+     梯度端點定為 #f0e8da → #d8c8aa，這是那條線的另一端。 */
+  --kage-stain-rgb: 216 200 170;
+}
+
+/* ── 第 1 層：繪製基色 ──
+   與暗色同構：基色只畫在一處，其餘容器全部透明，讓泛黃與顆粒透上來。
+   清單逐字對應 10-background.css 的那份 —— 兩邊必須同步，
+   漏掉任何一個容器的結果都是「乾淨的淺色」，畫面上看不出來。 */
+.theme-light {
+  --background-primary: transparent;
+  --background-primary-alt: transparent;
+  --background-secondary: transparent;
+  --background-secondary-alt: transparent;
+}
+
+.theme-light .app-container,
+.theme-light .workspace,
+.theme-light .workspace-split,
+.theme-light .workspace-tabs,
+.theme-light .workspace-leaf,
+.theme-light .workspace-leaf-content,
+.theme-light .view-content,
+.theme-light .markdown-source-view,
+.theme-light .markdown-reading-view,
+.theme-light .markdown-preview-view,
+.theme-light .cm-editor,
+.theme-light .cm-scroller {
+  background-color: transparent;
+}
+
+/* ── 第 2 層：邊緣泛黃 ──
+   幾何與暗色的漏光完全相同（同樣的錨點、同樣的 --kage-leak-r-*、
+   同樣的 --kage-leak-a/b，因此 Style Settings 的 A/B/C 級與視窗寬的
+   降階排程自動一起生效）。差別只有兩處：
+     顏色  rgb(255 114 29) → rgb(216 200 170)
+     混合  screen（往亮處加） → multiply（往暗處減）
+   核心一樣錨在畫面之外，畫面內只看得到衰減尾端 ——
+   於是中央最亮、邊緣最暗，正好是暗色構圖的鏡像。 */
+.theme-light .app-container::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: var(--kage-paper-light);
+  background-image:
+    radial-gradient(ellipse var(--kage-leak-r-a) 90% at 104% 50%,
+                    rgb(var(--kage-stain-rgb) / var(--kage-leak-a)) 0%,
+                    rgb(var(--kage-stain-rgb) / 0%) 100%),
+    radial-gradient(ellipse var(--kage-leak-r-b) 70% at -6% 88%,
+                    rgb(var(--kage-stain-rgb) / var(--kage-leak-b)) 0%,
+                    rgb(var(--kage-stain-rgb) / 0%) 100%);
+  background-blend-mode: multiply;
+}
+
+/* ── 第 4 層：顆粒 ──
+   同一張 grain-200.png、同一個 opacity 0.10、同一組 DPR 補償斷點
+   （--kage-grain-size 定義在 10-background.css 的 body 上，兩式共用）。
+   唯一的差別是 mix-blend-mode: multiply —— §1.2 的 .surf--paper::after
+   明文「紙張走 multiply，才會讀成纖維而非反光」。
+
+   §1.2 給紙張表面的 opacity 是 .055。**那個值在這裡會跌出規格**：
+   multiply 的振幅 = 底色 × opacity × 顆粒 SD ÷ 255，
+   .055 在 #f0e8da 上算出 SD 3.77，低於驗收第 4 條的下限 6。
+   .055 是給**局部**紙張表面的（卡片、引用區），而第 4 條管的是**全域**
+   顆粒層 —— 兩者本來就不是同一個要求。全域層照第 4 條的帶寬回推，
+   opacity 0.10 落在 SD 6.85，與暗色同一個數字、同一條規格。
+
+   mix-blend-mode 而非 background-blend-mode：顆粒與泛黃在不同元素上，
+   跨元素只能用 mix-blend-mode。它遇到任何建立堆疊脈絡的祖先就會失效
+   且不報錯 —— tools/probe-light.mjs 會直接量合成後的像素，
+   失效時第 4 條的 SD 會掉到 0.x，藏不住。 */
+.theme-light .app-container::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--kage-grain-opacity);
+  background-image: var(--kage-grain-url);
+  background-size: var(--kage-grain-size) var(--kage-grain-size);
+  mix-blend-mode: multiply;
+}
+
+/* ── 強調色：被 .theme-light 遮蔽的那三個 ──
+   成因與 30-components.css 的 .theme-dark 區塊完全相同：app.css 對
+   .theme-light 也宣告了同一組變數，特異性贏過主題寫在 body 的覆寫。 */
+.theme-light {
+  --text-accent: var(--kage-text-accent);
+  --interactive-accent: var(--kage-accent-primary);
+  --interactive-accent-hover: var(--kage-accent-hover);
+}
+
+/* ── 文字階層 ──
+   §2.3「淺色表面：主標題用 text-on-light，內文用 text-muted-on-light」。
+   兩階都在：主墨照抄 #29241e，次要墨壓暗一階（見上方 --kage-fg-muted，
+   色相與家族不變，只走暗）。
+
+   --text-faint 不在這裡處理：30-components.css 已經把它併回
+   --kage-fg-muted，兩式共用一條規則。理由（這套語言只有兩階墨色）
+   寫在那裡。 */
+
+/* ── 為什麼不是改變數而是換墨色 ──
+   先試過 Phase 5 在暗色側的解法：把 chrome 文字往上換一階
+   （#8a7d6d 3.6:1 → #bba893 8.45:1），紙張側對應的是換成 --kage-fg。
+   **那條路走不通**，兩個原因：
+     ① 40-chrome.css 的 chrome 文字是**規則層**寫死 var(--kage-fg-muted)，
+        改 --tab-text-color / --nav-item-color / --status-bar-text-color
+        這些變數根本蓋不過去 —— 實測完全沒有作用，那三行覆寫已刪除。
+     ② 就算改到規則層，muted 這一階在紙張上會整個消失，
+        而 §2.3 明文要求淺色表面有「主標題 / 內文」兩階墨色。
+   所以改的是墨色本身（見上方 --kage-fg-muted），一處生效、層級保留。 */
+
+/* ── 連結的狀態階序 ──
+   §2.2 的序列是 Default #a95d35 → Hover #db6f39 → Pressed #7c4120。
+   Default 照抄（§5.7 的 --color-link 就是它），在紙張上 3.60:1 ——
+   比暗色側的 3.98:1 更低，而底線同樣是它的成立條件而非裝飾。
+
+   Hover 改用 Pressed 的 #7c4120（5.88:1）。理由不是我覺得比較好看：
+   #db6f39 在紙張上是 2.44:1，而 §2.2 例外 3 已經立下先例 ——
+   「深色背景上的 Active 不得落到 accent-pressed（明度不足），改為
+   維持可辨識的橘棕或改用米白」。同一句話在紙張上的鏡像就是
+   「淺色表面上的 Hover 不得落到 accent-hover（明度過高）」。
+   方向也對得上：暗色的 hover 更亮＝更醒目，紙張的 hover 更暗＝更醒目。 */
+.theme-light {
+  --link-color-hover: var(--kage-accent-pressed);
+  --link-external-color-hover: var(--kage-accent-pressed);
+  --text-accent-hover: var(--kage-accent-pressed);
+}
+
+/* ── graph ──
+   附件節點在暗色用 --kage-paper-letter（暗底上的淺色點）。
+   紙張上那個色與底幾乎同明度，換成同屬調色盤的深橘棕
+   （--kage-text-emphasis 即 #7c4120）—— 淺底上的深色點，同一個角色。 */
+.theme-light {
+  --graph-node-attachment: var(--kage-text-emphasis);
+}

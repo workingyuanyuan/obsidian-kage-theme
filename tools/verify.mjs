@@ -23,10 +23,15 @@
 //   node tools/verify.mjs --vault="<path>" --matrix --panes=1,2,3
 //   node tools/verify.mjs --vault="<path>" --grain-sweep   ← 六個 DPR 斷點
 //   node tools/verify.mjs --vault="<path>" --rule2         ← 第 2 條的對照實驗
+//   node tools/verify.mjs --vault="<path>" --light         ← 紙張模式（Phase 8）
+//   node tools/verify.mjs --vault="<path>" --matrix --light ← Phase 8 關卡
+//   node tools/verify.mjs --vault="<path>" --sweep [--light] ← Phase 9：非預設組合
 //
 // --matrix 跑 5 視窗 × {1,2 窗格} × DPR {1, 1.5} = 20 格。
-// 第三維用 DPR 而非 PLAN.md §6 寫的「紙張」，因為紙張模式是 Phase 8 的範圍，
-// 而 DPR 是 Phase 0 留下的風險 4（顆粒被插值抹平）—— 兩式都要過才算數。
+// 第三維用 DPR 而非 PLAN.md §6 寫的「紙張」，因為紙張模式當時（Phase 2）
+// 還沒實作，而 DPR 是 Phase 0 留下的風險 4（顆粒被插值抹平）。
+// Phase 8 之後兩個第三維都在：DPR 那一維由 --matrix 跑，紙張那一維由
+// --matrix --light 跑同一個 20 格矩陣。兩式都過才算數。
 //
 // --panes 可加開 3 窗格。預設仍是 1,2 —— Phase 2 關卡的「20 格」是照那個
 // 組合記錄的，改預設會讓前後兩次的數字不可比。3 窗格的數據另跑另記。
@@ -37,6 +42,7 @@ import { fileURLToPath } from 'node:url';
 import { makeCli, sleep } from './lib/obs.mjs';
 import { decodePNG, encodeRGB8 } from './lib/png.mjs';
 import { measure, evaluate } from './lib/bg.mjs';
+import { measurePaper, evaluatePaper, PAPER_BASE_RGB } from './lib/paper.mjs';
 
 
 
@@ -55,6 +61,23 @@ const keepShot = args.includes('--keep-shot');
 const matrix = args.includes('--matrix');
 const grainSweep = args.includes('--grain-sweep');
 const rule2 = args.includes('--rule2');
+// --light：紙張模式（Phase 8）。切到 Obsidian 的 moonstone、改用 lib/paper.mjs
+// 的判定，量完把佈景切回原本的設定。
+//
+// 做成同一支工具的一個旗標而不是另寫一支 probe-light.mjs：驅動層
+// （截圖、裁切、量測框、snippet 遮罩、矩陣、捲動取樣）兩式完全相同，
+// 複製一份的話兩邊會各自長歪，而「紙張版驗收全過」要的正是**同一個矩陣**
+// 在另一種介質上重跑。PLAN.md §6 原本寫的第三維就是 {暗色, 紙張}，
+// Phase 2 因紙張未實作而暫時換成 DPR，這裡把它接回去。
+// --sweep：Style Settings 的非預設組合（Phase 9）。
+//
+// 決策 7 只保證**預設值**合規，並要求把不合規的組合寫進 README。
+// 那句話要成立，前提是那份清單是量出來的 —— 否則「非預設可能不合規」
+// 只是一句免責聲明，使用者無法據此判斷自己那一組能不能用。
+const sweep = args.includes('--sweep');
+const light = args.includes('--light');
+const M = light ? measurePaper : measure;
+const E = light ? evaluatePaper : evaluate;
 // 診斷用覆寫：暫時改 body 的行內變數再量，用來比較候選值而不必 rebuild。
 // 走行內樣式所以量完 removeProperty 即復原，不碰 theme.css。
 const grainSize = arg('grain', null);
@@ -84,7 +107,7 @@ if (!vault) {
   process.exit(1);
 }
 
-const { cli, cdp, evalJSON, ensureMarkdownLeaf, paneCount,
+const { cli, cdp, evalJSON, keepFramesAlive, ensureMarkdownLeaf, paneCount,
         setLeafCount, scrollTo, openViewType } = makeCli();
 
 
@@ -113,6 +136,9 @@ function removeProbe() {
 }
 
 // ── 截圖與裁切 ──
+//
+// 截圖前必須先開 keepFramesAlive()：畫面靜止時 captureScreenshot 會
+// 永遠等一個不會來的畫格。完整成因與試錯記錄在 lib/obs.mjs。
 function capture() {
   const out = cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
   const m = out.match(/"data"\s*:\s*"([A-Za-z0-9+/=\\\s]+)"/);
@@ -212,6 +238,15 @@ function runCell({ width, height, dpr, quiet = false }) {
     console.error('  若 CSS 本身無誤，另一個同形的成因是主題重載競態 —— 重跑一次即可鑑別。');
   }
 
+  // 量到的介質必須就是要驗的那一種。切佈景是非同步的，沒等完就截圖會得到
+  // 「紙張版的判定套在暗色的畫面上」—— 那不會報錯，只會八條全滅。
+  if (light && geom.theme !== 'light') {
+    throw new Error(`--light 但畫面仍是 ${geom.theme} —— 佈景還沒切完或切換失敗。`);
+  }
+  if (!light && geom.theme !== 'dark') {
+    throw new Error(`畫面是 ${geom.theme} —— 這是暗色驗收，紙張版請加 --light。`);
+  }
+
   const shot = capture();
   const raw = decodePNG(shot);
   // 截圖應是 CSS 尺寸 × dpr。若明顯小於這個值，代表 captureScreenshot 自己
@@ -242,8 +277,8 @@ function runCell({ width, height, dpr, quiet = false }) {
   const opts = { tier: 'c' };
   if (geom.col) opts.column = [(geom.col[0] - rx) * s, (geom.col[0] + geom.col[1] - rx) * s];
 
-  const m = measure(crop.png, opts);
-  const rows = evaluate([m], { tier: 'c' });
+  const m = M(crop.png, opts);
+  const rows = E([m], { tier: 'c' });
 
   let fail = 0;
   for (const r of rows) if (!r.skip && !r.pass) fail++;
@@ -259,11 +294,30 @@ function runCell({ width, height, dpr, quiet = false }) {
     console.log(`\n${graded - fail} / ${graded} 通過${fail ? `（${fail} 條未過）` : ''}`);
   }
 
+  // ── 紙張版的第三個靜默失效：mix-blend-mode 沒生效 ──
+  //
+  // 顆粒層在紙張上走 mix-blend-mode: multiply。它遇到任何建立堆疊脈絡的
+  // 祖先就會退回 normal，**computed style 仍然回報 multiply**，所以讀樣式
+  // 查不出來。而顆粒 SD 兩種混合都在規格內（multiply 6.85、normal 7.51），
+  // 第 4 條也擋不住。
+  //
+  // 唯一分得開的是三通道的**絕對**振幅：multiply 的振幅正比於底色各通道
+  // （240/232/218），必然差 9.2%；normal 是同一個灰疊上去，三通道相等，
+  // 差 ≈ 0%。所以「絕對差異太小」在紙張上不是好事，是混合掉了的指紋。
+  // 這也是第 5 條要改讀相對振幅的同一件事的另一面。
+  const blendDead = light && m.chSD.length === 3 &&
+                    Math.max(...m.chSD) >= 2 && m.chSpread < 3;
+  if (blendDead) {
+    console.error(`\n✗ 三通道絕對振幅差僅 ${m.chSpread.toFixed(1)}% —— 顆粒的 ` +
+      `mix-blend-mode: multiply 沒有生效（退回 normal）。`);
+    console.error('  成因一律是祖先建立了堆疊脈絡（opacity < 1、transform、filter、isolation）。');
+  }
+
   // downscaled 由呼叫端沿用，不要在外面重算。
   // 這裡比的是「原始截圖寬 vs 視窗寬 × dpr」；裁切後的 crop.width 是
   // .mod-root 的寬度，因側欄而必然小於視窗寬 —— 拿它來比會讓每一格都
   // 誤報成「被降採樣」，而那個誤報看起來跟真的降採樣一模一樣。
-  return { rows, fail, graded, geom, measured: m, leakDead, crop,
+  return { rows, fail, graded, geom, measured: m, leakDead, blendDead, crop,
            downscaled, shotW: raw.width, expectW };
 }
 
@@ -316,7 +370,7 @@ function runMatrix() {
           scrollTo(0);
 
           if (ms.length >= 3) {
-            const r2 = evaluate(ms, { tier: 'c' }).find(x => x.id === 2);
+            const r2 = E(ms, { tier: 'c' }).find(x => x.id === 2);
             stability.push({ w, h, leaves, dpr: d, r2 });
           } else {
             stability.push({ w, h, leaves, dpr: d, r2: null });
@@ -336,7 +390,7 @@ function runMatrix() {
   let bad = 0;
   for (const c of cells) {
     const failed = c.rows.filter(r => !r.skip && !r.pass);
-    if (failed.length || c.leakDead) bad++;
+    if (failed.length || c.leakDead || c.blendDead) bad++;
     const ids = failed.map(r => r.id).join(',') || '—';
     console.log(
       `${String(c.w + '×' + c.h).padEnd(10)} ${String(c.leaves).padStart(3)} ` +
@@ -387,6 +441,105 @@ function runMatrix() {
   console.log(`\n${cells.length - bad} / ${cells.length} 格通過` +
     `${stableFail ? ` · 第 2 條 ${stableFail} 組未過` : ''}`);
   return bad === 0 && stableFail === 0;
+}
+
+/**
+ * --sweep：把 Style Settings 的每一個選項實際套上去再驗一次。
+ *
+ * 模擬外掛的方式與外掛本身相同：class-select 掛 class、variable-select
+ * 寫 body 的行內自訂屬性。收尾一律還原成進來時的 className 與行內樣式，
+ * 中斷時也還原（呼叫端的 finally 會處理）。
+ *
+ * 只掃「會改變背景層」的兩項（構圖強度、顆粒強度）—— 裝飾那三個開關
+ * 不影響這八條，它們的預算與可見性由 probe-decor.mjs 負責。
+ */
+function runSweep() {
+  const before = evalJSON(
+    '(()=>JSON.stringify({cls:document.body.className,' +
+    'op:document.body.style.getPropertyValue("--kage-grain-opacity")}))()');
+
+  const TIERS = [
+    ['kage-tier-a', 'A 敘事型 24%/19%'],
+    ['kage-tier-b', 'B 結構型 15%/12%'],
+    ['kage-tier-c', 'C 閱讀型 10%/8%（預設）'],
+  ];
+  const GRAINS = ['0.085', '0.10', '0.12'];
+
+  const setTier = (cls) => {
+    evalJSON('(()=>{const b=document.body;' +
+      "b.classList.remove('kage-tier-a','kage-tier-b','kage-tier-c');" +
+      `b.classList.add(${JSON.stringify(cls)});` +
+      'return JSON.stringify({ok:1})})()');
+    sleep(300);
+  };
+  const setGrain = (v) => {
+    evalJSON('(()=>{const s=document.body.style;' +
+      (v === null ? 's.removeProperty("--kage-grain-opacity");'
+                  : `s.setProperty("--kage-grain-opacity",${JSON.stringify(v)});`) +
+      'return JSON.stringify({ok:1})})()');
+    sleep(300);
+  };
+
+  const rows = [];
+  try {
+    console.log(`\n── 構圖強度 × 視窗（${light ? '紙張' : '暗色'}，DPR 1，1 窗格）──`);
+    console.log('級別                       視窗        mod-root  通過   未過的條款');
+    for (const [cls, label] of TIERS) {
+      setTier(cls);
+      for (const [w, h] of VIEWPORTS) {
+        const r = runCell({ width: w, height: h, dpr: 1, quiet: true });
+        const failed = r.rows.filter(x => !x.skip && !x.pass);
+        rows.push({ kind: 'tier', opt: label, w, h, failed, r });
+        console.log(`${label.padEnd(26)} ${String(w + '×' + h).padEnd(11)} ` +
+          `${String(Math.round(r.geom.root[2])).padStart(8)} ` +
+          `${r.graded - r.fail}/${r.graded}   ` +
+          `${failed.map(x => x.id).join(',') || '—'}`);
+      }
+    }
+
+    // 顆粒與視窗寬無關（它是材質不是構圖），固定在 1920 掃三檔即可。
+    // 真正與視窗寬相關的是 DPR 補償，那是 --grain-sweep 的事。
+    setTier('kage-tier-c');
+    console.log(`\n── 顆粒強度（1920×1080，只看第 4 條）──`);
+    console.log('opacity   顆粒 SD   全圖 mean   判定');
+    for (const g of GRAINS) {
+      setGrain(g);
+      const r = runCell({ width: 1920, height: 1080, dpr: 1, quiet: true });
+      const c4 = r.rows.find(x => x.id === 4);
+      rows.push({ kind: 'grain', opt: g, failed: c4.pass ? [] : [c4], r });
+      console.log(`${g.padEnd(9)} ${r.measured.grainSD.toFixed(2).padStart(7)} ` +
+        `${r.measured.mean.toFixed(2).padStart(11)}   ${c4.pass ? '✓' : '✗ ' + c4.detail}`);
+    }
+  } finally {
+    // 還原成進來時的樣子。這裡動的是使用者的 body class 與行內樣式，
+    // 不還原的話畫面會停在最後一個掃過的組合上，而且看起來像主題壞了。
+    setGrain(before.op || null);
+    evalJSON('(()=>{document.body.className=' + JSON.stringify(before.cls) +
+      ';return JSON.stringify({ok:1})})()');
+    sleep(400);
+  }
+
+  // ── 摘要：哪些組合不合規 ──
+  const bad = rows.filter(r => r.failed.length);
+  console.log('\n── 不合規的組合（README 須列出）──');
+  if (!bad.length) {
+    console.log('  ✓ 掃到的每一個選項在每一個視窗下都通過');
+  } else {
+    for (const b of bad) {
+      const where = b.kind === 'tier' ? `${b.opt} @ ${b.w}×${b.h}` : `顆粒 ${b.opt}`;
+      console.log(`  ✗ ${where}`);
+      for (const f of b.failed) console.log(`      ${f.id}. ${f.name} —— ${f.detail}`);
+    }
+  }
+  console.log(`\n${rows.length - bad.length} / ${rows.length} 個組合通過`);
+
+  // 預設組合（C 級 + 0.10）不得出現在不合規清單裡 —— 那是關卡，不是資訊。
+  const defaultBad = bad.filter(b =>
+    (b.kind === 'tier' && b.opt.includes('預設')) || (b.kind === 'grain' && b.opt === '0.10'));
+  if (defaultBad.length) {
+    console.log('\n✗ **預設組合**未通過 —— 這不是「使用者的取捨」，是關卡失守。');
+  }
+  return defaultBad.length === 0;
 }
 
 /**
@@ -566,14 +719,53 @@ function runRule2() {
 // --rule2 不需要長文（它換的是頁型不是捲動位置），但仍要 force：它會開
 // graph / canvas 分頁再關掉，過程中作用中窗格會換人，借用使用者的窗格
 // 等於在他的工作區上進出。
-const needsOwnLeaf = matrix || rule2;
+const needsOwnLeaf = matrix || rule2 || sweep;
 const tmpLeaf = ensureMarkdownLeaf(
   needsOwnLeaf ? { force: true, longest: matrix } : {});
 
 if (tmpLeaf.opened) console.log('臨時分頁   已開啟（量完自動關閉）');
 
+/**
+ * 切到紙張模式，回傳 restore()。
+ *
+ * 佈景是**使用者的設定**，不是量測用的臨時狀態 —— 中斷時沒還原的話，
+ * 使用者下次打開 Obsidian 會發現自己的暗色變成了淺色，而且完全看不出
+ * 是誰改的。所以先把原值讀回來再切，restore 用讀到的原值而非硬寫 "obsidian"
+ * （使用者原本可能設的是 system）。
+ *
+ * tools/reset-probe.mjs 不管佈景 —— 它清的是 snippet 與視窗覆寫。
+ * 這裡多印一行原值，中斷時使用者至少知道該切回哪一個。
+ */
+function useLightTheme() {
+  const before = evalJSON('(()=>JSON.stringify({t:app.vault.getConfig("theme")}))()').t;
+  console.log(`佈景       ${before} → moonstone（紙張版。中斷時請手動切回 ${before}）`);
+  evalJSON('(()=>{app.changeTheme("moonstone");return JSON.stringify({ok:1})})()');
+  sleep(1800);
+
+  // 繪製基色必須仍是調色盤裡的 --kage-paper-light。paper.mjs 的三條距離
+  // 門檻全部以它為原點，token 一旦被改，八條會整組移位而且看起來像實作壞了。
+  const got = evalJSON(
+    '(()=>{const v=getComputedStyle(document.body).getPropertyValue("--kage-paper-light").trim();' +
+    'return JSON.stringify({v})})()').v;
+  const want = '#' + PAPER_BASE_RGB.map(c => c.toString(16).padStart(2, '0')).join('');
+  if (got.toLowerCase() !== want) {
+    throw new Error(`--kage-paper-light 是 ${got}，但 lib/paper.mjs 的門檻是以 ${want} 為原點算的。`);
+  }
+
+  return () => {
+    try {
+      evalJSON(`(()=>{app.changeTheme(${JSON.stringify(before)});return JSON.stringify({ok:1})})()`);
+      sleep(800);
+    } catch (e) { console.error(`⚠ 佈景未還原（原為 ${before}）：${e.message}`); }
+  };
+}
+
 let ok = false;
+let restoreTheme = () => {};
+// 截圖會等畫格，而遮罩一裝上畫面就靜止了。見 lib/obs.mjs 的 keepFramesAlive。
+const stopFrames = keepFramesAlive();
 try {
+  if (light) restoreTheme = useLightTheme();
   const leaf = activateMarkdownLeaf();
   if (!leaf.ok) {
     console.error(`✗ ${leaf.reason} —— C 級驗收需要一個開著筆記的窗格。`);
@@ -585,6 +777,8 @@ try {
 
   if (matrix) {
     ok = runMatrix();
+  } else if (sweep) {
+    ok = runSweep();
   } else if (grainSweep) {
     ok = runGrainSweep();
   } else if (rule2) {
@@ -595,7 +789,7 @@ try {
       console.log(`⚠ DPR ${dpr} 探測模式 —— 粒徑判準以 device px 計，其餘條款照舊。`);
     }
     const r = runCell({ width, height, dpr });
-    ok = r.fail === 0 && !r.leakDead;
+    ok = r.fail === 0 && !r.leakDead && !r.blendDead;
   }
 } finally {
   removeProbe();
@@ -609,6 +803,8 @@ try {
     } catch (e) { console.error(`⚠ 顆粒覆寫未還原：${e.message}`); }
   }
   tmpLeaf.close();
+  restoreTheme();
+  stopFrames();
 }
 
 

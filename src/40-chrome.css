@@ -49,8 +49,8 @@
 
 /* ═══ 改變數源頭（優先覆寫 Obsidian 內建變數）═══ */
 .theme-dark {
-  --bg-sidebar: var(--kage-surface-dark);
-  --sidebar-bg: var(--kage-surface-dark);
+  --bg-sidebar: var(--kage-surface);
+  --sidebar-bg: var(--kage-surface);
 
   /* 分頁列：保持透明背景，防止侵蝕 .mod-root 4% luma 預算 */
   --tab-container-background: transparent;
@@ -59,35 +59,59 @@
   /* 選取分頁的文字用米白而非強調色 —— #a95d35 在 13px 上只有 2.58–3.98:1，
      material.md §2.4 也不允許它當小字級文字。強調色改由底線承載（見下方分頁區塊）。 */
 
-  --tab-text-color: var(--kage-text-muted-on-dark);
-  --tab-text-color-active: var(--kage-text-on-dark);
-  --tab-text-color-focused: var(--kage-text-on-dark);
-  --tab-text-color-focused-active: var(--kage-text-on-dark);
+  --tab-text-color: var(--kage-fg-muted);
+  --tab-text-color-active: var(--kage-fg);
+  --tab-text-color-focused: var(--kage-fg);
+  --tab-text-color-focused-active: var(--kage-fg);
 
 
   /* 檔案樹：取消膠囊底色，改用中性文字與選取高亮 */
   --nav-item-background-active: transparent;
-  --nav-item-background-hover: rgb(238 228 213 / 4%);
-  --nav-item-color: var(--kage-text-muted-on-dark);
-  --nav-item-color-active: var(--kage-text-on-dark);
-  --nav-item-color-hover: var(--kage-text-on-dark);
+  --nav-item-background-hover: var(--kage-tint-hover);
+  --nav-item-color: var(--kage-fg-muted);
+  --nav-item-color-active: var(--kage-fg);
+  --nav-item-color-hover: var(--kage-fg);
 
   --tree-item-background-active: transparent;
-  --tree-item-background-hover: rgb(238 228 213 / 4%);
+  --tree-item-background-hover: var(--kage-tint-hover);
 
-  /* 狀態列與標題列 */
+  /* ── chrome 的分隔線用 hairline，不用 border-on-dark ──
+
+     這兩個 token 在 §5.4 是**不同用途**的：
+
+       --color-border-on-dark  rgb(238 228 213 / 32%)  元件邊框（按鈕、輸入、卡片）
+       --color-hairline        rgb(238 228 213 / 11%)  幾何細線，合成後約 #262523
+
+     chrome 的分隔線（標頭底線、側欄邊、狀態列上緣）屬於後者，而初版
+     一律指向前者 —— 32% 的米白疊在近黑底上是很清楚的一條亮線。
+     預設佈景同樣有這些 border，只是顏色接近背景所以看不見；我們把它們
+     全部點亮了，畫面因此到處是線。
+
+     還有一個只在非整數 DPR 上才看得到的後果：兩條相鄰的 1px 亮線在
+     DPR 1.5 下次像素相位不同，一條光柵化成 1 個實體像素、另一條成 2 個，
+     於是「同樣是 1px 卻一粗一細」。線越暗、數量越少，這個現象越不明顯。
+     使用者回報的「左側區域線條粗細不一致」就是它。
+
+     元件邊框（prompt / modal）維持 border-on-dark —— 那是有明確邊界的
+     內容表面，§5.4 把它歸在元件那一類。 */
   --status-bar-background: transparent;
-  --status-bar-border-color: var(--kage-border-on-dark);
-  --status-bar-text-color: var(--kage-text-muted-on-dark);
+  --status-bar-border-color: var(--kage-hairline);
+  --status-bar-text-color: var(--kage-fg-muted);
 
   --titlebar-background: transparent;
   --titlebar-background-focused: transparent;
-  --titlebar-border-color: var(--kage-border-on-dark);
-  --view-header-border-color: var(--kage-border-on-dark);
+  --titlebar-border-color: var(--kage-hairline);
+  --divider-color: var(--kage-hairline);
+  --divider-color-hover: var(--kage-border);
 
-  /* 彈窗與命令面板 */
-  --prompt-border-color: var(--kage-border-on-dark);
-  --modal-border-color: var(--kage-border-on-dark);
+  /* 檢視頁標頭不畫線 —— 使用者裁決，且標頭與內容的分界本來就該由留白
+     負責。設成 transparent 而不是刪掉宣告：Obsidian 的 border-width 是
+     它自己給的，我們只有顏色這一個把手。 */
+  --view-header-border-color: transparent;
+
+  /* 彈窗與命令面板：有明確邊界的內容表面，維持元件邊框色。 */
+  --prompt-border-color: var(--kage-border);
+  --modal-border-color: var(--kage-border);
 }
 
 /* ═══ 左右側欄（.mod-left-split / .mod-right-split）═══
@@ -108,7 +132,7 @@
    就在顆粒層自己身上想辦法，不要去動一整排子元素的定位方式。 */
 .workspace-split.mod-left-split,
 .workspace-split.mod-right-split {
-  background-color: var(--kage-surface-dark);
+  background-color: var(--kage-surface);
   position: relative;
   isolation: isolate;
 }
@@ -128,23 +152,32 @@
 
 
 .workspace-split.mod-left-split {
-  border-right: 1px solid var(--kage-border-on-dark);
+  border-right: 1px solid var(--kage-hairline);
 }
 
 .workspace-split.mod-right-split {
-  border-left: 1px solid var(--kage-border-on-dark);
+  border-left: 1px solid var(--kage-hairline);
 }
 
-/* ═══ Ribbon 側邊按鈕列（.workspace-ribbon / .side-dock-ribbon）═══ */
+/* ═══ Ribbon 側邊按鈕列（.workspace-ribbon / .side-dock-ribbon）═══
+
+   不畫 border-right。ribbon 與檔案樹共用同一個表面（都在側欄的
+   surface-dark 上），中間本來就沒有材質分界，加一條線只是多一條線。
+
+   而且它與 .mod-left-split 的 border-right 相距不到 300px、寬度同為 1px，
+   在 DPR 1.5 上兩條線的次像素相位不同，一條被光柵化成 1 個實體像素、
+   另一條成 2 個 —— 畫面上就是「同樣是 1px 卻一粗一細」。
+   使用者回報的「左側區域線條粗細不一致」就是這個。
+   解法不是去湊 0.5px（那在 DPR 1 上會消失），是**減少線的數量**：
+   每一個真正的分界只留一條。 */
 .workspace-ribbon,
 .side-dock-ribbon {
   background-color: transparent;
-  border-right: 1px solid var(--kage-border-on-dark);
 }
 
 .side-dock-ribbon-action,
 .clickable-icon {
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   border-radius: 1px;
   transition: color 150ms cubic-bezier(0.2, 0, 0, 1),
               background-color 150ms cubic-bezier(0.2, 0, 0, 1);
@@ -152,8 +185,8 @@
 
 .side-dock-ribbon-action:hover,
 .clickable-icon:hover {
-  color: var(--kage-text-on-dark);
-  background-color: rgb(238 228 213 / 4%);
+  color: var(--kage-fg);
+  background-color: var(--kage-tint-hover);
 }
 
 .side-dock-ribbon-action.is-active {
@@ -166,12 +199,12 @@
    選取狀態取消白色膠囊背景，改用 2px 橘棕底線指示（design.md §4.2 例外 2）。 */
 .workspace-tab-header-container {
   background-color: transparent;
-  border-bottom: 1px solid var(--kage-border-on-dark);
+  border-bottom: 1px solid var(--kage-hairline);
 }
 
 .workspace-tab-header {
   background-color: transparent;
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   border-radius: 1px;
   position: relative;
   transition: color 150ms cubic-bezier(0.2, 0, 0, 1);
@@ -179,18 +212,18 @@
 
 /* 修正 #8a7d6d 對比度過低 (3.6:1) 問題：改為 #bba893 (8.45:1) */
 .workspace-tab-header-inner-title {
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   font-family: var(--kage-sans);
   font-size: 13px;
   letter-spacing: 0.05em;
 }
 
 .workspace-tab-header:hover {
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
 }
 
 .workspace-tab-header:hover .workspace-tab-header-inner-title {
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
 }
 
 /* 選取分頁：無膠囊背景，下方 2px 強調色底線。
@@ -214,11 +247,11 @@
 .workspace-tab-header.is-active {
   background-color: transparent;
   box-shadow: none;
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
 }
 
 .workspace-tab-header.is-active .workspace-tab-header-inner-title {
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
 }
 
 
@@ -233,12 +266,12 @@
 }
 
 .workspace-tab-header-inner-close-button {
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   transition: color 150ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .workspace-tab-header-inner-close-button:hover {
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
 }
 
 /* ═══ 檔案樹與導覽項目（.nav-file-title / .nav-folder-title / .tree-item-self）═══
@@ -248,7 +281,7 @@
 .tree-item-self {
   font-family: var(--kage-sans);
   font-size: 13px;
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   border-radius: 1px;
   transition: color 150ms cubic-bezier(0.2, 0, 0, 1),
               background-color 150ms cubic-bezier(0.2, 0, 0, 1);
@@ -257,8 +290,8 @@
 .nav-file-title:hover,
 .nav-folder-title:hover,
 .tree-item-self:hover {
-  background-color: rgb(238 228 213 / 4%);
-  color: var(--kage-text-on-dark);
+  background-color: var(--kage-tint-hover);
+  color: var(--kage-fg);
 }
 
 /* 選取狀態：無大型膠囊，文字高亮 + 左側 2px 強調色短線 */
@@ -267,7 +300,7 @@
 .tree-item-self.is-active {
   background-color: transparent;
   box-shadow: none;
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
   border-left: 2px solid var(--kage-accent-primary);
   padding-left: calc(var(--kage-space-2) - 2px);
 }
@@ -275,51 +308,55 @@
 /* ═══ 標題列與檢視頁標頭（.titlebar / .view-header / .view-header-title）═══ */
 .titlebar {
   background-color: transparent;
-  border-bottom: 1px solid var(--kage-border-on-dark);
-  color: var(--kage-text-muted-on-dark);
+  border-bottom: 1px solid var(--kage-hairline);
+  color: var(--kage-fg-muted);
 }
 
+/* view-header 不畫底線。
+   原本這裡有一條 border-bottom，讓麵包屑下方多出一條橫貫窗格的線。
+   §5.4 的細線是**構圖語彙**（大半徑弧線或構圖線，穿出畫面外），
+   不是用來分隔 UI 區塊的；拿它去畫分隔線等於把材質語彙當結構線用。
+   標頭與內容的分界由留白負責，那也是預設佈景的作法。 */
 .view-header {
   background-color: transparent;
-  border-bottom: 1px solid var(--kage-border-on-dark);
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
 }
 
 .view-header-title {
   font-family: var(--kage-sans);
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   font-weight: 600;
 }
 
 .view-header-title:focus,
 .workspace-leaf.mod-active .view-header-title {
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
 }
 
 /* ═══ 狀態列（.status-bar / .status-bar-item）═══ */
 .status-bar {
   background-color: transparent;
-  border-top: 1px solid var(--kage-border-on-dark);
-  color: var(--kage-text-muted-on-dark);
+  border-top: 1px solid var(--kage-border);
+  color: var(--kage-fg-muted);
   font-family: var(--kage-sans);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
 .status-bar-item {
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   transition: color 150ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .status-bar-item:hover {
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
 }
 
 /* ═══ 命令面板與建議清單（.prompt / .suggestion-item）═══
    表面色 #29241e + 顆粒層 (absolute 錨定) + 1px 邊框。 */
 .prompt {
-  background-color: var(--kage-surface-dark);
-  border: 1px solid var(--kage-border-on-dark);
+  background-color: var(--kage-surface);
+  border: 1px solid var(--kage-border);
   border-radius: 1px;
   box-shadow: 0 1px 0 rgb(0 0 0 / 18%);
   position: relative;
@@ -342,16 +379,86 @@
 
 .prompt-input {
   background-color: transparent;
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
   border: none;
-  border-bottom: 1px solid var(--kage-border-on-dark);
+  border-bottom: 1px solid var(--kage-border);
   font-family: var(--kage-sans);
   position: relative;
   z-index: 1;
 }
 
+/* ═══ 浮動表面（.menu / .popover / .tooltip / .suggestion-container）═══
+
+   ── 為什麼它們會變透明 ──
+
+   10-background.css 把 `--background-primary/-alt` 與 `--background-secondary/-alt`
+   全部設成 transparent，讓漏光與顆粒能從工作區容器透上來。那對**鋪滿窗格的
+   容器**是對的，但 Obsidian 的浮動面板也用同一組變數當底色 —— 右鍵選單因此
+   變成全透明，選單文字直接疊在筆記文字上，兩層字互相干擾到都讀不了。
+
+   §5.4 的分類很清楚：浮動面板是**有明確邊界的內容表面**，該用表面色
+   (#29241e) 加 1px 邊框，不是背景層的一部分。.prompt 一開始就是這樣做的，
+   .menu 這一類只是漏掉了。
+
+   §6.3 的「非全幅容器不套中央沉暗構圖，改用表面色加顆粒層」同樣適用，
+   所以一併補顆粒 —— 沒有顆粒的純色面板在這套語言裡是禁止的（§5.2）。
+
+   顆粒層用 absolute 錨定在面板內，不能用 fixed（material.md §1.2：
+   fixed 會錨到視窗，面板一移動顆粒就跟著滑開）。
+
+   ── 這裡**不能**照抄 .prompt 的那一組宣告 ──
+
+   .prompt 用的是 `position: relative; isolation: isolate; overflow: hidden`。
+   照抄到 .menu 上，右鍵選單就叫不出來了 —— 兩個獨立的原因：
+
+     · `position: relative` —— Obsidian 用 JS 設 `style.left/top` 來擺放選單，
+       配的是它自己 CSS 給的 `position: absolute`。主題的宣告特異性相同
+       但後載入，於是贏了；選單掉回正常流，偏移量套在錯誤的基準上，
+       跑到畫面外。**這是第三次為了視覺效果去改 position 而付出版面代價**
+       （前兩次是 .titlebar 與 .status-bar，見 10-background.css 檔尾）。
+     · `overflow: hidden` —— 會把展開的子選單整片裁掉。
+
+   `isolation: isolate` 留著：它只建立堆疊脈絡，不影響版面，而顆粒層的
+   `z-index: -1` 需要它才會落在「面板背景之上、內容之下」。沒有它，
+   負 z-index 會連面板自己的背景一起穿過去，顆粒等於沒畫。
+
+   `position` 完全不宣告 —— Obsidian 本來就把這些面板定位好了，
+   `::after` 的 `absolute` 會自動錨在它們身上。 */
+.menu,
+.popover,
+.suggestion-container {
+  background-color: var(--kage-surface);
+  border: 1px solid var(--kage-border);
+  border-radius: 1px;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 18%);
+  isolation: isolate;
+}
+
+.menu::after,
+.popover::after,
+.suggestion-container::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--kage-grain-opacity);
+  background-image: var(--kage-grain-url);
+  background-size: var(--kage-grain-size) var(--kage-grain-size);
+  mix-blend-mode: normal;
+}
+
+/* tooltip 是小尺寸的瞬時提示，不鋪顆粒（面積太小，顆粒只會變成雜訊），
+   但仍必須不透明。 */
+.tooltip {
+  background-color: var(--kage-surface);
+  border: 1px solid var(--kage-border);
+  border-radius: 1px;
+  color: var(--kage-fg);
+}
+
 .suggestion-item {
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   font-family: var(--kage-sans);
   border-radius: 1px;
   position: relative;
@@ -366,21 +473,70 @@
    中性微弱疊層（米白 4%，無色相）+ 左側 2px 強調短線，
    強調色只出現在短線上 —— 這才是 §4.2 例外 2 的「加短線」。 */
 .suggestion-item.is-selected {
-  background-color: rgb(238 228 213 / 4%);
-  color: var(--kage-text-on-dark);
+  background-color: var(--kage-tint-hover);
+  color: var(--kage-fg);
   border-left: 2px solid var(--kage-accent-primary);
 }
 
 
 .suggestion-note,
 .suggestion-flair {
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   font-family: var(--kage-sans);
   font-size: 11px;
 }
 
+/* ═══ 浮層表面必須是不透明的 ═══
+
+   ── 症狀（使用者回報）──
+   淺色模式下設定面板仍是深色。
+
+   ── 成因 ──
+   背景層要求 --background-primary 等四個變數為 transparent（10-background.css
+   與 70-light.css 各一份），好讓漏光／泛黃與顆粒透上來。而 Obsidian 有一整排
+   浮層變數是**從 --background-primary 衍生**的，於是它們跟著變成 transparent：
+
+     --modal-background  --modal-sidebar-background  --settings-background
+     --setting-items-background  --menu-background  --prompt-background
+     --suggestion-background  --tab-switcher-background  --pdf-*
+
+   下面那條 `.modal { background-color: var(--kage-surface) }` 蓋不過去 ——
+   Obsidian 對設定對話框用的是更具體的選擇器，實測 `.modal.mod-settings` 的
+   計算背景是 rgba(0, 0, 0, 0)。於是畫面上看到的是它底下那層
+   --kage-bg-overlay 遮罩（rgb(9 9 9 / 52%)），在暗色下剛好像個深色面板、
+   看不出有問題，在紙張上就是一塊深色的洞。
+
+   **這個缺陷在暗色下一直都在**，只是背景本來就是深的所以看不出來。
+   淺色模式把它顯影了 —— 這也是「兩式都要做」的附帶價值。
+
+   ── 修法 ──
+   改變數而不是加選擇器（官方明文建議低特異性）。這些浮層全部是
+   §1.2 說的「非全幅容器：尺度太小，不套用中央沉暗構圖，改用表面色加顆粒層」，
+   表面色就是 --kage-surface，它已經隨介質切換。
+
+   宣告在 `.theme-dark, .theme-light` 而非 body：Obsidian 自己也把顏色變數
+   宣告在 .theme-* 上（特異性 0,1,0），寫在 body（0,0,1）的覆寫打不過。
+   這是 30-components.css 那三個強調色踩過的同一件事。
+
+   --pdf-page-background 例外，用 --kage-paper-light：PDF 的頁面本來就是紙，
+   不是元件表面。這也是不變量 8 說的「淺色紙張作局部內容表面」的正當用法。 */
+.theme-dark,
+.theme-light {
+  --modal-background: var(--kage-surface);
+  --modal-sidebar-background: var(--kage-surface);
+  --settings-background: var(--kage-surface);
+  --setting-items-background: var(--kage-surface);
+  --menu-background: var(--kage-surface);
+  --prompt-background: var(--kage-surface);
+  --suggestion-background: var(--kage-surface);
+  --tab-switcher-background: var(--kage-surface);
+  --pdf-background: var(--kage-surface);
+  --pdf-sidebar-background: var(--kage-surface);
+  --pdf-page-background: var(--kage-paper-light);
+}
+
 /* ═══ 設定對話框（.modal / .modal-bg / .setting-item）═══
-   背景遮罩使用 --kage-bg-overlay；modal 容器使用 #29241e + absolute 顆粒層。 */
+   背景遮罩使用 --kage-bg-overlay；modal 容器使用表面色 + absolute 顆粒層。 */
 .modal-bg {
   background-color: var(--kage-bg-overlay);
 }
@@ -388,8 +544,8 @@
 /* 圓角 1px，不是 2px —— §3.1「圓角一律 1px（近乎直角）」沒有給 modal 例外，
    而 modal 是全畫面最大的一塊表面，2px 在這個尺度上正好看得出來。 */
 .modal {
-  background-color: var(--kage-surface-dark);
-  border: 1px solid var(--kage-border-on-dark);
+  background-color: var(--kage-surface);
+  border: 1px solid var(--kage-border);
   border-radius: 1px;
 
   box-shadow: 0 1px 0 rgb(0 0 0 / 18%);
@@ -415,20 +571,20 @@
    探針量到 2px：Obsidian 的預設值從別處繼承進來，沒被覆蓋掉。
    「沒寫」不等於「是 0」，這類遺漏只有量了才看得到。 */
 .setting-item {
-  border-bottom: 1px solid var(--kage-border-on-dark);
+  border-bottom: 1px solid var(--kage-border);
   padding: var(--kage-space-4) 0;
   border-radius: 1px;
 }
 
 
 .setting-item-name {
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
   font-family: var(--kage-sans);
   font-weight: 600;
 }
 
 .setting-item-description {
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   font-family: var(--kage-sans);
   font-size: 13px;
 }
@@ -438,7 +594,7 @@
    §4.2 例外 2 要求「加底線或短線」，只靠背景色不算數（和分頁、檔案樹同一條）。
    統一成本檔一貫的做法：左側 2px 強調短線 + 文字提亮。 */
 .vertical-tab-nav-item {
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   font-family: var(--kage-sans);
   border-radius: 1px;
   transition: color 150ms cubic-bezier(0.2, 0, 0, 1),
@@ -446,8 +602,8 @@
 }
 
 .vertical-tab-nav-item.is-active {
-  background-color: rgb(238 228 213 / 4%);
-  color: var(--kage-text-on-dark);
+  background-color: var(--kage-tint-hover);
+  color: var(--kage-fg);
   border-left: 2px solid var(--kage-accent-primary);
 }
 
@@ -466,6 +622,6 @@
 .tree-item-flair,
 .search-empty-state,
 .tree-item-inner {
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
 }
 

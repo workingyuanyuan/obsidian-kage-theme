@@ -69,7 +69,12 @@ const SCAN = `
       a: 1,
     });
 
-    const BASE = { r:13, g:13, b:13, a:1 };   // #0d0d0d
+    // 合成鏈的底色必須跟著介質換。拿 #0d0d0d 去接紙張模式的深色墨，
+    // 量出來是 1.26:1 而畫面上是深墨寫在米白紙上 —— 那不是低對比，是量錯底。
+    // 兩個值都取疊完顆粒後的合成值（推導見 spec/light.md §2）。
+    const BASE = document.body.classList.contains("theme-light")
+      ? { r:228, g:220, b:207, a:1 }    // #f0e8da 疊 multiply 顆粒
+      : { r:13,  g:13,  b:13,  a:1 };   // #000000 疊 normal 顆粒
     const effBg = (el) => {
       const stack = [];
       let n = el;

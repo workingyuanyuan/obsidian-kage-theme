@@ -98,11 +98,26 @@ body {
   /* ── 文字階層（§2.3）──
      深色背景：主標題 text-on-dark、內文同色或 muted、
      次要文字與日期編號用 muted 搭配較寬字距。 */
-  --text-normal: var(--kage-text-on-dark);
-  --text-muted: var(--kage-text-muted-on-dark);
-  /* faint 比 muted 更淡，用於行號、字數這類幾乎不讀的資訊。
-     不低於 muted 太多 —— 再淡就掉出可讀範圍。 */
-  --text-faint: #8a7d6d;
+  --text-normal: var(--kage-fg);
+  --text-muted: var(--kage-fg-muted);
+  /* ── faint 併回 muted：這套語言只有兩階墨色 ──
+     §2.3 給每個介質只定義了兩個墨：主標題用 text-on-*，內文與次要文字用
+     text-muted-on-*（「次要文字與日期編號用 muted 搭配**較寬字距**」——
+     第三個層級是靠字距與字級表達的，不是靠第三個顏色）。
+     --text-faint 是 Obsidian 的第三階，調色盤裡沒有對應的色。
+
+     原本這裡寫死 #8a7d6d 去填那一階。那個值不在 tokens.json 裡
+     （probe-views 從 Phase 6 起就把它登記為「調色盤以外的顏色」），
+     而且對比不足：在側欄表面 #29241e 上只有 3.83:1。
+     Phase 5 已經為了這個把分頁標題單獨改掉一次（3.6:1 → 8.45:1），
+     Phase 8 在淺色側又撞到同一件事（#6f6559 走 --text-faint 繞過了壓暗）。
+     修三次同一個洞就該承認洞在源頭：**主題不該替設計語言發明第三個墨色。**
+
+     指到 --kage-fg-muted，兩式一起解決 —— 暗色 #bba893（側欄 6.69:1、
+     基底 8.45:1），紙張 #5e554a（面板 4.98:1、基底 5.41:1）。
+     代價是 faint 與 muted 同色，行號與字數不再更淡一階；
+     那正是 §2.3 要求用字距與字級去表達的東西。 */
+  --text-faint: var(--kage-fg-muted);
   --text-on-accent: var(--kage-text-on-accent);
   --text-error: var(--kage-state-error);
   --text-success: var(--kage-state-success);
@@ -127,19 +142,22 @@ body {
   --link-external-color-hover: var(--kage-text-accent-hover);
 
 
-  --link-unresolved-color: var(--kage-text-muted-on-dark);
+  --link-unresolved-color: var(--kage-fg-muted);
   --link-unresolved-opacity: 1;
   --link-decoration: underline;
   --link-decoration-hover: underline;
   --link-unresolved-decoration-style: dashed;
-  --link-unresolved-decoration-color: var(--kage-text-muted-on-dark);
+  --link-unresolved-decoration-color: var(--kage-fg-muted);
 
-  /* ── 強調色（決策 8：忽略使用者的色相環設定）── */
+  /* ── 強調色（決策 8：忽略使用者的色相環設定）──
+     這四行有三行**在深色模式下是無效的**，真正生效的複本在本區塊下方的
+     .theme-dark 裡。留著是因為淺色模式（Phase 8）還會用到，而且拿掉會讓
+     「這裡為什麼沒有 --text-accent」變成一個沒有答案的問題。 */
   --text-accent: var(--kage-text-accent);
   --text-accent-hover: var(--kage-text-accent-hover);
   --interactive-accent: var(--kage-accent-primary);
   --interactive-accent-hover: var(--kage-accent-hover);
-  --background-modifier-border: var(--kage-border-on-dark);
+  --background-modifier-border: var(--kage-border);
   --background-modifier-border-hover: var(--kage-border-accent);
   --background-modifier-border-focus: var(--kage-focus-ring);
 
@@ -153,29 +171,159 @@ body {
   --callout-blend-mode: normal;
 
   /* ── 表格（§3.5）── 無外框，只有橫線，表頭一道橘棕頂線。 */
-  --table-border-color: var(--kage-border-on-dark);
+  --table-border-color: var(--kage-border);
   --table-header-background: transparent;
   --table-row-alt-background: transparent;
-  --table-row-background-hover: rgb(238 228 213 / 4%);
+  --table-row-background-hover: var(--kage-tint-hover);
 
   /* ── 程式碼（§3.7）──
      「行內程式碼只換字族與顏色，不換底色 —— 避免在正文裡製造色塊。」
      Obsidian 預設就是 transparent，維持。 */
   --code-background: transparent;
-  --code-normal: var(--kage-text-muted-on-dark);
+  --code-normal: var(--kage-fg-muted);
 
   /* ── 引用（§3.6）── */
   --blockquote-border-color: var(--kage-accent-primary);
-  --blockquote-color: var(--kage-text-muted-on-dark);
+  --blockquote-color: var(--kage-fg-muted);
   --blockquote-background-color: transparent;
 
   /* ── checkbox（§3.8）── */
   --checkbox-color: var(--kage-accent-primary);
   --checkbox-color-hover: var(--kage-accent-hover);
-  --checkbox-border-color: var(--kage-border-on-dark);
+  --checkbox-border-color: var(--kage-border);
   --checkbox-border-color-hover: var(--kage-border-accent);
   --checkbox-marker-color: var(--kage-text-on-accent);
 }
+
+
+/* ═══ 被 .theme-dark 遮蔽的三個強調色覆寫 ═══
+
+   ── 症狀 ──
+   決策 8 說主題忽略使用者的強調色。上面 body 區塊照做了，但實測
+   --interactive-accent 的計算值仍是 hsl(258, 88%, 66%)（Obsidian 預設紫），
+   而且**沒有任何錯誤訊息**。畫面上的表現：graph 控制面板裡開啟狀態的
+   切換開關是紫色、bases 工具列的 is-active 按鈕是 #a68af9。
+
+   ── 成因：特異性，不是行內樣式 ──
+   上面那段註解原本推測成因是「使用者改過強調色時 Obsidian 寫成 body 的
+   行內樣式」。實測推翻了這個推測：body 的行內自訂屬性只有三個
+   （--zoom-factor、--font-text-size、--indent-size），--accent-h 與
+   --interactive-accent 都不在其中。
+
+   真正的成因是 app.css 對同一個變數宣告了兩次：
+
+     body        { --interactive-accent: var(--color-accent-1); }
+     .theme-dark { --interactive-accent: var(--color-accent);   }
+
+   `.theme-dark` 是 class（特異性 0,1,0），`body` 是型別選擇器（0,0,1）。
+   主題在 body 宣告的覆寫，特異性只和 app.css 的 body 那條打平，靠載入
+   順序勝出；但完全打不過 .theme-dark 那條。
+
+   這正是 Obsidian 官方主題指南那句話在講的事：**「一般變數覆寫放 body，
+   顏色覆寫放 .theme-light 或 .theme-dark」**。本主題把顏色覆寫都放在
+   body，對絕大多數變數沒問題（app.css 只在 body 宣告它們），只有
+   Obsidian 自己也放進 .theme-dark 的那些會靜默失效。
+
+   ── 範圍 ──
+   實測比對「主題在 body 宣告的 163 個變數」與「Obsidian 在 .theme-dark
+   宣告的 56 個變數」，交集恰好是下面這三個，沒有其他。
+   （tmp 的探勘腳本已刪；重驗方式是把兩份清單取交集。）
+
+   ── 淺色模式 ──
+   app.css 對 .theme-light 也有同一組宣告，所以 Phase 8 會撞到一模一樣的
+   問題。這裡**不預先寫 .theme-light** —— 淺色模式的強調色該用
+   #a95d35 還是 §5.3 指定給淺色表面的 #7c4120，是 Phase 8 的決定，
+   不該由這裡替它決定。 */
+
+.theme-dark {
+  --text-accent: var(--kage-text-accent);
+  --interactive-accent: var(--kage-accent-primary);
+  --interactive-accent-hover: var(--kage-accent-hover);
+}
+
+
+/* ═══ 程式碼語法高亮 ═══
+
+   Phase 9 的全場景驗收才抓到這一區 —— 而它在暗色下也一直是錯的，
+   只是**對比剛好過得去**，所以沒有任何判準會叫。Obsidian 的預設值：
+
+     --code-keyword   #d53984  色相 331.2°（洋紅）
+     --code-operator  #e93147  色相 352.8°（紅）
+     --code-value     #7852ee  色相 254.6°（紫）
+     --code-property  #00bfbc  色相 179.0°（青）
+     --code-string    #08b94e  色相 144.8°（綠）
+     --code-function  #e0ac00  --code-important #ec7500  --code-tag #e93147
+
+   §5.1 明文「色彩層級依賴明度差異……**不引入互不相關的強調色**」。
+   八個彼此無關的高飽和色相，正是那句話在講的東西。
+   在紙張上它們還多一個問題：對比 3.09–3.64，低於 4.5。
+
+   ── 對映 ──
+   只用調色盤裡有的東西：兩階墨色 + §2.3 定義的四個低飽和狀態色。
+   橘棕**不用** —— 這些是 15.8px 的小字，而反模式清單明文「24px 以下
+   小字使用橘棕色」是壞例。
+
+   ── 為什麼要與主墨混 60/40 ──
+   四個狀態色都是為「深色背景上的狀態訊息」調的，直接拿來當程式碼文字
+   在兩種介質上都不夠：暗底 3.20–4.55、紙底 3.14–4.46。
+   與**該介質的主墨**混合 40% 之後，暗色往米白走、紙張往深墨走 ——
+   同一個運算式，方向由介質自己決定（--kage-fg 是隨介質切換的角色 token）：
+
+     混合後對比        state-success  state-warning  state-error  state-info
+     暗底 #0d0d0d           7.28           7.83          6.42        6.95
+     紙底（合成 228/220/207） 5.80           5.23          6.63        6.16
+
+   全部過 4.5，最緊的是紙張上的暗赭黃 5.23，餘裕 0.73。
+   色相不變（混的是無彩方向的明度，不是別的色相），所以四個狀態色
+   仍然分得開。
+
+   宣告在 .theme-* 而非 body：Obsidian 對明暗兩式各給了一組預設值，
+   都掛在 .theme-* 上，body 的覆寫打不過。 */
+.theme-dark,
+.theme-light {
+  --code-keyword:     color-mix(in srgb, var(--kage-state-info) 60%, var(--kage-fg));
+  --code-tag:         color-mix(in srgb, var(--kage-state-info) 60%, var(--kage-fg));
+  --code-property:    color-mix(in srgb, var(--kage-state-info) 60%, var(--kage-fg));
+  --code-string:      color-mix(in srgb, var(--kage-state-success) 60%, var(--kage-fg));
+  --code-value:       color-mix(in srgb, var(--kage-state-warning) 60%, var(--kage-fg));
+  --code-important:   color-mix(in srgb, var(--kage-state-error) 60%, var(--kage-fg));
+  /* 函式名值得最高的可讀性，直接用主墨；運算子與標點是結構，用次要墨。 */
+  --code-function:    var(--kage-fg);
+  --code-operator:    var(--kage-fg-muted);
+  --code-punctuation: var(--kage-fg-muted);
+  --code-comment:     var(--kage-fg-muted);
+}
+
+
+/* ═══ 文字高亮（==highlight== 與搜尋命中）═══
+
+   Obsidian 內建的 --text-highlight-bg 是黃色（暗色下合成 #7f6912）。
+   探針從 Phase 5 起就一直報它 4.27:1，而它一直沒被處理，理由是
+   「不是本主題設定的顏色」。那個理由不成立：**指南明確把高亮定為橘色**，
+   所以留著黃色不是「沒去動別人的東西」，是主題漏了一個該覆寫的變數。
+
+   用 --kage-accent-primary 而非 --kage-accent-hover：§2.1 對高亮橘
+   （accent-hover）寫的是「僅互動回饋，**不作靜態背景**」，而文字高亮
+   正是靜態背景。accent-primary 作 background-color 則是 §2.2 明文允許的
+   （「實心按鈕作 background-color」）。
+
+   30% 透明度而不是實色：實色 #a95d35 上的米白只有 3.9:1，過不了。
+   低透明度讓底色透上來，兩式都有大量餘裕，而且橘色仍然清楚可辨：
+
+     暗色  合成 #3c2519  米白 #eee4d5 → 11.36:1
+     紙張  合成 #d2b6a1  深墨 #29241e →  8.03:1
+
+   暗色的合成值 #3c2519 幾乎就是調色盤的 --kage-leak-4 #432513 ——
+   高亮讀起來像漏光打在那一段字上，不像螢光筆。這是算完才發現的，
+   不是設計的，但它是這個數值站得住的旁證。
+
+   宣告在 .theme-* 而非 body：Obsidian 對明暗兩式各給了一個預設值，
+   都掛在 .theme-* 上（特異性 0,1,0），body 的覆寫打不過。 */
+.theme-dark,
+.theme-light {
+  --text-highlight-bg: color-mix(in srgb, var(--kage-accent-primary) 30%, transparent);
+}
+
 
 /* ═══ 連結：#a95d35 + 底線 ═══
 
@@ -222,9 +370,9 @@ body {
    難以區分。用虛線底線 —— 結構訊號，不是色彩訊號。 */
 .markdown-rendered a.is-unresolved,
 .cm-hmd-internal-link.is-unresolved {
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   text-decoration-style: dashed;
-  text-decoration-color: var(--kage-text-muted-on-dark);
+  text-decoration-color: var(--kage-fg-muted);
 }
 
 /* ═══ 標籤 tag ═══
@@ -241,16 +389,16 @@ body {
   font-family: var(--kage-mono);
   font-size: 0.6875em;      /* §3.3 的 11px ÷ 16 */
   letter-spacing: 0.12em;
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   background: transparent;
-  border: 1px solid var(--kage-border-on-dark);
+  border: 1px solid var(--kage-border);
   border-radius: 1px;
   padding: 1px 6px;
   text-decoration: none;
 }
 
 .markdown-rendered a.tag:hover {
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
   border-color: var(--kage-border-accent);
   text-decoration: none;
 }
@@ -353,7 +501,7 @@ body {
   font-size: 0.9375em;
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
   padding: 0;
 }
 
@@ -365,7 +513,7 @@ body {
 }
 
 .callout-content {
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
 }
 
 /* ═══ 表格（§3.5）═══
@@ -383,7 +531,7 @@ body {
 .table-editor th,
 .table-editor td {
   border: none;
-  border-bottom: 1px solid var(--kage-border-on-dark);
+  border-bottom: 1px solid var(--kage-border);
   padding: var(--kage-space-3) var(--kage-space-2);
 }
 
@@ -399,7 +547,7 @@ body {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   text-align: left;
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
 }
 
 .markdown-rendered td,
@@ -426,7 +574,7 @@ body {
   background: transparent;
   margin-left: 0;
   padding: var(--kage-space-2) var(--kage-space-5);
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   font-style: normal;   /* 斜體中文是合成的，不是真正的字體 */
 }
 
@@ -434,19 +582,19 @@ body {
    行內只換字族與色，不換底色。區塊給深底 + 1px 框。 */
 .markdown-rendered code,
 .cm-inline-code {
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
   background: transparent;
 }
 
 .markdown-rendered pre,
 .HyperMD-codeblock {
-  background-color: var(--kage-bg-deep);
-  border: 1px solid var(--kage-border-on-dark);
+  background-color: var(--kage-code-surface);
+  border: 1px solid var(--kage-border);
   border-radius: 1px;
 }
 
 .markdown-rendered pre code {
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
 }
 
 /* ═══ checkbox（§3.8）═══
@@ -457,9 +605,9 @@ input.task-list-item-checkbox {
   -webkit-appearance: none;
   width: 16px;
   height: 16px;
-  border: 1px solid var(--kage-border-on-dark);
+  border: 1px solid var(--kage-border);
   border-radius: 1px;
-  background-color: var(--kage-surface-dark);
+  background-color: var(--kage-surface);
   cursor: pointer;
   position: relative;
   top: 2px;
@@ -489,7 +637,7 @@ input.task-list-item-checkbox:checked::after {
 /* 已完成項目的文字：Obsidian 預設會加刪除線與變淡。保留變淡，
    刪除線交給使用者的 snippet —— 中文刪除線在小字級下會壓到字身。 */
 .markdown-rendered .task-list-item.is-checked {
-  color: var(--kage-text-muted-on-dark);
+  color: var(--kage-fg-muted);
 }
 
 /* ═══ 按鈕（§3.1）═══
@@ -509,17 +657,26 @@ input[type="submit"] {
 }
 
 /* 一般按鈕走外框式：中性邊框 + 米白字（§4.2 例外 1 —— 結構性元件的
-   未選取狀態用中性色，強調色只出現在選取與主要操作上）。 */
-button:not(.mod-cta):not(.mod-warning) {
+   未選取狀態用中性色，強調色只出現在選取與主要操作上）。
+
+   **必須排除 .clickable-icon。** Obsidian 的圖示鈕（前進／返回、
+   view-actions 的編輯與更多選項、側欄工具列）在這個版本是 <button>，
+   所以會被這條規則掃到，每一顆圖示都被框起來。指南的核心是
+   「用圖示承載功能」—— §3.10 圖示那節通篇沒有外框，§2.5 的面積預算
+   也把外框算進「非背景的可見結構」。一排被框起來的圖示是把功能
+   從圖示搬到了框上，方向剛好相反。
+
+   圖示鈕的狀態訊號由 :hover 的背景與顏色負責（見 40-chrome.css）。 */
+button:not(.mod-cta):not(.mod-warning):not(.clickable-icon) {
   background-color: transparent;
-  border: 1px solid var(--kage-border-on-dark);
-  color: var(--kage-text-on-dark);
+  border: 1px solid var(--kage-border);
+  color: var(--kage-fg);
   box-shadow: none;
 }
 
 button:not(.mod-cta):not(.mod-warning):hover {
   border-color: var(--kage-border-accent);
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
   background-color: transparent;
 }
 
@@ -548,26 +705,43 @@ button.mod-warning,
 }
 
 /* ═══ 輸入（§3.8）═══
-   surface-dark 底 + 1px border-on-dark 框，圓角 1px，serif 14px。 */
-input[type="text"],
+   surface-dark 底 + 1px border-on-dark 框，圓角 1px，serif 14px。
+
+   ── 屬性面板的鍵名不是輸入框 ──
+
+   `.metadata-property-key-input` 與屬性值的那些 input 在 DOM 上是
+   `<input type="text">`，所以會被這一組選擇器掃到，於是每一個屬性鍵
+   （aliases / tags / type / description …）都套上了 surface-dark 底色
+   與 1px 外框 —— 畫面上是一排棕色方塊。
+
+   那不是 §3.8 說的「表單欄位」。屬性面板是**閱讀時的中繼資料清單**，
+   只有點進去才進入編輯態；它的視覺應該是文字加圖示，而不是一排輸入框。
+   §3.10 是這條的依據：圖示承載功能，色塊留給真正需要被填答的欄位。
+   §2.5 的面積預算也站在同一邊 —— 六個屬性鍵各一塊 surface-dark，
+   在一篇筆記的首屏裡是相當可觀的一片非背景色。
+
+   排除之後它們回到純文字，與預設佈景一致；真正的表單（設定面板、
+   搜尋框、對話框）不受影響。 */
+input[type="text"]:not(.metadata-property-key-input):not(.metadata-input-text),
 input[type="search"],
 input[type="email"],
 input[type="password"],
 input[type="number"],
-textarea,
+textarea:not(.metadata-input-longtext),
 select,
 .dropdown {
-  background-color: var(--kage-surface-dark);
-  border: 1px solid var(--kage-border-on-dark);
+  background-color: var(--kage-surface);
+  border: 1px solid var(--kage-border);
   border-radius: 1px;
-  color: var(--kage-text-on-dark);
+  color: var(--kage-fg);
   box-shadow: none;
 }
 
-/* Hover 換框色（§4.2 表單欄位那列）。 */
-input[type="text"]:hover,
+/* Hover 換框色（§4.2 表單欄位那列）。排除清單須與上面那組逐字一致 ——
+   只排上面那組的話，屬性鍵平常沒有框、滑過去卻長出一條橘色框。 */
+input[type="text"]:not(.metadata-property-key-input):not(.metadata-input-text):hover,
 input[type="search"]:hover,
-textarea:hover,
+textarea:not(.metadata-input-longtext):hover,
 select:hover,
 .dropdown:hover {
   border-color: var(--kage-accent-hover);

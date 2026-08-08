@@ -72,6 +72,39 @@ body {
   --kage-state-error:             #9c4a3c;
   --kage-state-info:              #5c6b78;
 
+  /* ── 媒介別名 ──
+     上面 45 個是**調色盤**：名字說的是顏色本身（米白、深棕、泛黃信紙），
+     值由 tokens.json 定死。下面六個是**角色**：名字說的是它在畫面上的職務，
+     值隨當下媒介（暗色／紙張）切換，由 70-light.css 在 .theme-light 覆寫。
+
+     分成兩層是 Phase 8 逼出來的。在此之前元件層直接寫 var(--kage-text-on-dark)，
+     那在暗色下正確、在紙張下是米白字疊在米白紙上 —— 而 Obsidian 官方明文
+     「Themes must support both schemes」，淺色不是選配。
+     若改成在 .theme-light 裡把 --kage-text-on-dark 重新指向 on-light 的值，
+     一行就能全部修好，但那會讓一個叫「on-dark」的 token 在淺色模式下裝著
+     on-light 的顏色 —— 讀原始碼的人會被名字騙。所以寧可多一層別名。
+
+     border / tint-hover 與上面的 --kage-hairline 是同一個墨色的三個 alpha
+     （32% / 4% / 11%）。暗色的墨色是米白 #eee4d5（即 --kage-text-on-dark），
+     紙張的是 #7c4120（即 --kage-accent-pressed，也正是 --kage-border-on-light
+     用的那個色）。兩邊都取自調色盤，alpha 階梯不變 —— 換的只有墨色，不是規格。
+
+     --kage-hairline 是唯一一個名字中性、因此留在調色盤區、但值仍隨媒介切換的
+     token（tokens.json 裡就叫 --color-hairline，沒有 on-dark 後綴）。
+     它在 70-light.css 被覆寫，這裡標一筆，免得有人以為調色盤區全是常數。 */
+  --kage-fg:            var(--kage-text-on-dark);
+  --kage-fg-muted:      var(--kage-text-muted-on-dark);
+  --kage-border:        var(--kage-border-on-dark);
+  --kage-surface:       var(--kage-surface-dark);
+  --kage-tint-hover:    rgb(238 228 213 / 4%);
+
+  /* 程式碼區塊的表面。§3.7 對暗色寫的是「區塊給深底」，也就是比基色**更深**
+     的 --kage-bg-deep。那句話在紙上沒有字面對應 —— 盤裡沒有比繪製基色
+     更亮的紙。取它的功能面（一塊與正文區分得開、又不吃掉對比的表面），
+     紙張側落在 --kage-paper-surface：文字對比 5.39–11.64，
+     區隔由既有的 1px 邊框承擔。 */
+  --kage-code-surface:  var(--kage-bg-deep);
+
   /* 間距 */
   --kage-space-1: 4px;   --kage-space-2: 8px;   --kage-space-3: 12px;
   --kage-space-4: 16px;  --kage-space-5: 24px;  --kage-space-6: 32px;
