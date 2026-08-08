@@ -1,0 +1,425 @@
+/* ─────────────────────────────────────────────────────────────
+   60-decor.css — 裝飾語彙：幾何細線與弧線、塵點與刮痕
+
+   兩種裝飾都可在 Style Settings 開關（見 90-settings.css），預設只開構圖線。
+
+   構圖線有兩種形狀 —— **弧線（預設）與細線** —— 由 .kage-decor-line 切換。
+   §5.4 的語彙原文是「1px 大半徑圓弧**或構圖線**」，直線本來就在同一個
+   語彙裡，共用同一個預算欄位、同一個顏色、同一個 1px、同一條「穿出畫面外」。
+   **切換的是形狀，不是規格**，所以條數不隨形狀改變。
+
+   ── 為什麼只剩兩種 ──
+
+   指南 §5.4 的裝飾語彙有四種，另兩種（鏡像重影、邊緣編目微型字）在
+   Phase 7 實作後被移除，不是做不出來，是**在 Obsidian 裡幾乎沒有可用面**：
+
+     · §5.5 在 C 級明文禁止這兩項，而 Obsidian 唯一有豐富文字中繼資料的
+       view 正是 markdown（C）。
+     · 微型字的內容只能取自 .view-header-breadcrumb 的 aria-label
+       （§5.4：內容必須取自該頁既有的中繼資料，不得杜撰；而 content: attr()
+       只讀得到同一個元素的屬性）。麵包屑只在檔案位於子資料夾時存在，
+       graph 與 empty 根本沒有檔案 —— 實際只出現在子資料夾裡的 canvas / bases。
+     · 重影需要一段既有文字。empty 的 .empty-state-title 實測是空字串，
+       所以連 A 級都只剩 view header 那條路。
+
+   兩者都通過了驗收才被移除的 —— 量測結果與移除的理由記在 docs/phase-7.md，
+   要復原的話那份文件寫得夠完整（含實測的裁切鏈與定位方式）。
+
+   ── 為什麼構圖線的開關是反的（.kage-decor-off、.kage-decor-line）──
+
+   Style Settings 的 class-toggle 只有「勾選時把 class 掛到 body」這一種
+   行為，**外掛沒安裝時 class 永遠不存在**。所以任何寫成
+   `body.kage-decor-arc { … }` 的預設開啟項，對沒裝外掛的使用者都是關的
+   —— 而主題必須能獨立運作（決策 7：無硬相依）。
+
+   因此**所有預設值都必須是「無 class 時的行為」**：構圖線預設開，所以關閉
+   要靠 .kage-decor-off；弧線是預設形狀，所以細線要靠 .kage-decor-line。
+   設定端一律用 class-select 而非 class-toggle —— class-select 的非預設選項
+   才是掛 class 的那一邊。90-settings.css 的漏光級別為了另一個理由
+   做過同樣的取捨。
+
+   這條規則的實際重量：沒裝 Style Settings 的使用者拿到的**只有無 class 的
+   那一組**。預設值選錯邊，等於那些使用者永遠看不到它。
+
+   ── 這一層真正的內容是「預算」，不是「圖案」──
+
+   指南 §5.5 的頁型分級表對每一級規定了逐項的可／不可與**裝飾種類上限**：
+
+     級別          幾何細線   塵點刮痕   種類上限
+     A 敘事型      可         可         3
+     B 結構型      克制       可         2
+     C 閱讀型      至多一條   面積減半   1
+
+   PLAN.md 決策 9 把 Obsidian 的場景對映上去：
+     empty → A ／ graph·localgraph·canvas·bases → B ／ markdown → C。
+
+   Phase 7 的關卡是那張表在 C 級的兩格：**同時只有一種**、**弧線至多一條**。
+   兩個開關互相獨立，使用者可以全開，所以這兩件事必須由 CSS 的結構保證，
+   不能靠使用者自律：
+
+     · 種類：C 級的塵點只在弧線關閉時生效（弧線優先）。
+     · 條數：弧線的條數 = background-image 的圖層數，逐級寫死
+             （A 三條、B 兩條、C 一條），不是同一份清單再去裁。
+
+   C 把弧線排在塵點前面，依據是 PLAN.md 決策 9：kit base.css 註解
+   「弧線是構圖語彙、刮痕是損傷語彙，疊在一起會互相抵銷」，加上一條
+   Obsidian 特有的 —— 文字編輯器裡的塵點會被當成螢幕髒污或壞點。
+
+   ── 為什麼分級在這裡做得到，而漏光做不到 ──
+
+   10-background.css 檔尾記著漏光無法分級的理由：漏光是畫在
+   .app-container::before 的**單一 fixed 層**，而 [data-type] 在後代的
+   .workspace-leaf-content 上，自訂屬性不能由後代傳給祖先。
+
+   裝飾沒有這個問題 —— 它們畫在 leaf 自己身上，每個窗格各自持有自己的
+   [data-type]。同一個畫面上左邊空白頁走 A、右邊筆記走 C，彼此不干擾。
+   這是分級唯一真正落地的一層。
+
+   ── 兩個由實測決定、而非由喜好決定的實作位置 ──
+
+   ① 弧線畫在 .workspace-leaf-content 的 background-image，塵點畫在
+      .view-content 的。**分開兩個元素**，因為兩者在 A/B 級可以同時生效，
+      而同一個元素的 background-image 是一份清單，合寫會讓兩條規則互相
+      覆蓋（後者整條取代前者，不是疊加）。
+
+   ② 兩者都不用 ::before/::after：絕對定位的虛擬元素會蓋在正文之上
+      （定位元素先於一般流的區塊繪製），要壓回去就得動 z-index 或
+      position，而 10-background.css 檔尾已經記過為了視覺層級去改
+      position 的代價（.titlebar 被下推 39px）。背景圖天生畫在子元素
+      之下，不需要任何堆疊調整。
+
+   ── 為什麼每一條都掛在 .mod-root 底下 ──
+
+   側欄裡也有 workspace-leaf，而且使用者可以把筆記拖進側欄 —— 那個 leaf
+   的 data-type 一樣是 markdown。不限定 .mod-root 的話，弧線與塵點會跟著
+   畫進側欄，而 §6.3 明文：「非全幅容器（卡片、面板、側欄）：尺度太小，
+   不套用中央沉暗構圖，改用表面色加顆粒層即可」。Phase 5 的 chrome 層
+   就是照那一條做的，裝飾層不該從後面把它推翻。
+
+   ── 淺色模式 ──
+
+   Phase 7 時全層限定在 .theme-dark，理由是「--kage-hairline / --kage-dust /
+   --kage-scratch 都是深底上的繪製色」。Phase 8 逐個查過之後，那句話
+   只有三分之一成立：
+
+     --kage-hairline  低透明度**米白**，紙張上等於看不見 —— 確實要換。
+                      已在 70-light.css 換成同一個 alpha 的紙張墨色。
+     --kage-dust      #424242，深灰。紙上的塵點本來就是深的。不必換。
+     --kage-scratch   #56524d，中灰。同上。
+
+   換言之要換的是墨色，不是規則。所以本層改成不分明暗一律生效，
+   顏色差異全部由那三個 token 承擔 —— 這也才符合設計語言把裝飾語彙
+   寫成「純 CSS 可生成、與題材無關」的意思。
+
+   代價：紙張上的塵點與刮痕從「淺色點畫在深底」變成「深色點畫在淺底」，
+   面積預算（< 0.1%）不受影響，但可見度更高。兩者預設都是關的。
+   ───────────────────────────────────────────────────────────── */
+
+body {
+  /* ── 弧線的環 ──
+     色停混合百分比與長度：百分比讓弧線的位置跟著元素縮放，
+     px 讓**線寬恆為 1px**（§5.4 寫的就是 1px）。純百分比的線寬會隨窗格
+     放大成粗帶，而那不會報錯，只會越看越粗。 */
+  --kage-arc-ring:
+    transparent 0 calc(100% - 0.5px),
+    var(--kage-hairline) calc(100% - 0.5px) calc(100% + 0.5px),
+    transparent calc(100% + 0.5px);
+
+  /* ── 三條弧線的幾何：照 BG2 的構圖位置 ──
+
+     三條的位置不是挑好看的，是從參考圖 BG2 量出來的三條線各取三個點
+     反解圓心與半徑（把畫面正規化成 0–1 的方框，圓在正規化空間裡解，
+     再寫成 rx = ry 的百分比橢圓 —— 那與正規化圓完全等價）。
+
+     三個圓心全部落在框外，半徑用百分比 → 跟著元素縮放，任何窗格寬度下
+     都必定穿過可視框。用 vmax 之類的視窗單位就不成立：窄窗格會讓整條
+     落在框外，畫面上什麼都沒有而且不會報錯。
+
+     「必定穿過」可以驗算：把四個框角代進橢圓方程式取正規化距離，
+     > 1 在外、< 1 在內，**一外一內**就保證邊界穿過框內。
+
+       主弧 從左緣中央掃到右上角
+         67.5% 67.5% at 33.4% -5.6%
+         四角 0.50 / 0.99 / 1.64 / 1.85 → 上兩角在內、下兩角在外
+         左緣 53.0% 進、右緣 5.1% 出（即右上角）
+
+       縱弧 從上緣穿到下緣，經過畫面中段
+         183.8% 183.8% at -121.3% 86.3%
+         四角 0.81 / 1.29 / 0.66 / 1.21 → 左兩角在內、右兩角在外
+         上緣 41.0% 進、下緣 62.0% 出
+
+       角弧 切掉左下角
+         82.9% 82.9% at -28% 150%
+         四角 1.84 / >1 / 0.69 / 1.66 → 只有左下在內
+         左緣 72.0% 進、下緣 38.1% 出
+
+     半徑差距是重點（0.675 / 1.838 / 0.829）—— 三條曲率相近會看起來像
+     描歪的同一條線，而不是構圖。 */
+  --kage-arc-main: radial-gradient(ellipse 67.5% 67.5% at 33.4% -5.6%,
+                                   var(--kage-arc-ring));
+  --kage-arc-soft: radial-gradient(ellipse 183.8% 183.8% at -121.3% 86.3%,
+                                   var(--kage-arc-ring));
+  --kage-arc-corner: radial-gradient(ellipse 82.9% 82.9% at -28% 150%,
+                                     var(--kage-arc-ring));
+
+  /* ── 細線（構圖線）──
+     §5.4 的語彙名稱是「幾何細線與弧線」，規格原文是「1px 大半徑圓弧
+     **或構圖線**」—— 直線本來就在同一個語彙裡，不是另外發明的東西。
+     所以它共用同一個預算欄位（「幾何細線」）、同一個顏色、同一個 1px、
+     同一條「不裁切、直接穿出畫面外」。切換的是形狀，不是規格。
+
+     linear-gradient 的色停位置沿著漸層軸量，畫出來的 1px 帶與軸垂直，
+     而漸層軸的長度是瀏覽器依角度算到足以覆蓋整個框的 —— 所以任何
+     角度與偏移的組合都必然兩端穿出框外，不需要像弧線那樣驗算框角。
+
+     注意角度指的是**漸層軸**，畫出來的線與它垂直 —— 112deg 的軸配上
+     22°（離垂直）的線，不是 22° 的線。實測主線的差異外接框是
+     498,0,555,1373：貼上緣也貼下緣，左右都不貼，即一條近垂直的線。
+     這一點在寫註解時弄反過一次，而畫面上看不出「我以為它是水平的」。
+
+     角度與偏移取三組方向差異明顯的：主線近垂直、淺線近水平、角線斜切，
+     彼此在框內交叉。三條方向相近會看起來像沒對齊的網格，而不是構圖。 */
+  --kage-line-main: linear-gradient(112deg,
+    transparent 0 calc(38% - 0.5px),
+    var(--kage-hairline) calc(38% - 0.5px) calc(38% + 0.5px),
+    transparent calc(38% + 0.5px));
+  --kage-line-soft: linear-gradient(169deg,
+    transparent 0 calc(63% - 0.5px),
+    var(--kage-hairline) calc(63% - 0.5px) calc(63% + 0.5px),
+    transparent calc(63% + 0.5px));
+  --kage-line-corner: linear-gradient(51deg,
+    transparent 0 calc(86% - 0.5px),
+    var(--kage-hairline) calc(86% - 0.5px) calc(86% + 0.5px),
+    transparent calc(86% + 0.5px));
+
+  /* ── 塵點與刮痕 ──
+     §5.4：塵點 `--color-dust`、**1px 縱向斷續刮痕** `--color-scratch`，
+     合計面積 < 0.1%。刮痕的 .55 不透明度來自 kit impl 的 .decor-scratch，
+     這裡用 color-mix 烘進顏色 —— background-image 的圖層無法各自設
+     opacity，設在元素上會連塵點一起壓暗。
+
+     「斷續」是規格的字，不是修飾語：一條實心的 60px 直線是刮痕的**畫錯**
+     版本 —— 它會讀成分隔線或邊框，而刮痕是損傷語彙。用
+     repeating-linear-gradient 在圖層自己的框內做明暗週期，13px 實 / 8px 虛，
+     實際著色比 0.65。 */
+  --kage-dust-size: 2px;
+  --kage-scratch-len: 60px;
+  --kage-scratch-color: color-mix(in srgb, var(--kage-scratch) 55%, transparent);
+  --kage-scratch-dash: repeating-linear-gradient(to bottom,
+    var(--kage-scratch-color) 0 13px,
+    transparent 13px 21px);
+  --kage-dust-dot: radial-gradient(circle closest-side,
+    var(--kage-dust) 0 100%, transparent 100%);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   1. 幾何細線與弧線
+   ═══════════════════════════════════════════════════════════
+
+   兩種形狀共用同一個預算欄位：**條數即圖層數，逐級寫死**
+   （A 三條、B 兩條、C 一條），形狀由 .kage-decor-line 決定（無此 class 即弧線）。
+
+   規則順序不能調換 —— 後面的靠選擇器更明確（多一個屬性或多一個 class）
+   覆蓋前面的，不是靠 !important。
+
+   兩種形狀寫成兩組平行規則而不是「同一組規則、換一個變數」，是因為
+   三條線的角色（主／淺／角）在兩種形狀下對應的是不同的變數名，
+   硬要共用就得再包一層 var() 間接，而那一層在算繪值裡看不出來 ——
+   探針數得到圖層數，卻分不出當下是哪一種形狀。平行寫法讓
+   getComputedStyle 直接說得出答案。 */
+
+/* ── 弧線（預設）── */
+
+/* 基準：一條。C 級（markdown）到此為止 —— §5.5「至多一條」。 */
+body:not(.kage-decor-off):not(.kage-decor-line)
+  .mod-root .workspace-leaf-content:where(
+  [data-type="empty"],
+  [data-type="graph"], [data-type="localgraph"],
+  [data-type="canvas"], [data-type="bases"],
+  [data-type="markdown"]) {
+  background-image: var(--kage-arc-main);
+}
+
+/* B 結構型：兩條。§5.5 給 B 的字是「克制」—— 不是「可」也不是「至多一條」。
+   取主弧 + 縱弧：兩者在畫面中段交叉，構成一個開放的十字，
+   這正是 BG2 在只有兩條時的樣子。 */
+body:not(.kage-decor-off):not(.kage-decor-line)
+  .mod-root .workspace-leaf-content:where(
+  [data-type="graph"], [data-type="localgraph"],
+  [data-type="canvas"], [data-type="bases"]) {
+  background-image: var(--kage-arc-main), var(--kage-arc-soft);
+}
+
+/* A 敘事型：三條。§5.5 給 A 的是「可」，無條數限制。 */
+body:not(.kage-decor-off):not(.kage-decor-line) .mod-root
+  .workspace-leaf-content[data-type="empty"] {
+  background-image: var(--kage-arc-main), var(--kage-arc-soft),
+                    var(--kage-arc-corner);
+}
+
+/* ── 細線（構圖線）── */
+
+body:not(.kage-decor-off).kage-decor-line
+  .mod-root .workspace-leaf-content:where(
+  [data-type="empty"],
+  [data-type="graph"], [data-type="localgraph"],
+  [data-type="canvas"], [data-type="bases"],
+  [data-type="markdown"]) {
+  background-image: var(--kage-line-main);
+}
+
+body:not(.kage-decor-off).kage-decor-line
+  .mod-root .workspace-leaf-content:where(
+  [data-type="graph"], [data-type="localgraph"],
+  [data-type="canvas"], [data-type="bases"]) {
+  background-image: var(--kage-line-main), var(--kage-line-corner);
+}
+
+body:not(.kage-decor-off).kage-decor-line .mod-root
+  .workspace-leaf-content[data-type="empty"] {
+  background-image: var(--kage-line-main), var(--kage-line-soft),
+                    var(--kage-line-corner);
+}
+
+/* ── 選配：筆記頁也用完整的三條 ──
+   **這一條超出 §5.5 對 C 級的「至多一條」，預設關閉。**
+
+   保留它的理由與 90-settings.css 的漏光級別、顆粒強度同一套：主題只保證
+   預設值合規，非預設的組合由使用者自行取捨，不合規之處寫進 README
+   （PLAN.md 決策 7）。刪掉它比較「乾淨」，但那是把選擇權收回來，
+   而不是把規格守得更好 —— 規格本來就允許使用者在自己的畫面上做取捨。
+
+   C 級「至多一條」的依據是可用暗區的寬度：三條線會讓正文欄背景多出兩處
+   局部提亮。實測（1920×1080 單窗格）背景第 8 條仍然通過，但那是在**這個**
+   視窗與這個欄寬下量的，窄視窗沒有驗過。
+
+   兩種形狀各一條，因為選擇器要能分辨當下是哪一種。 */
+body:not(.kage-decor-off):not(.kage-decor-line).kage-decor-full
+  .mod-root .workspace-leaf-content[data-type="markdown"] {
+  background-image: var(--kage-arc-main), var(--kage-arc-soft),
+                    var(--kage-arc-corner);
+}
+body:not(.kage-decor-off).kage-decor-line.kage-decor-full
+  .mod-root .workspace-leaf-content[data-type="markdown"] {
+  background-image: var(--kage-line-main), var(--kage-line-soft),
+                    var(--kage-line-corner);
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   2. 塵點與刮痕
+   ═══════════════════════════════════════════════════════════
+
+   ── 兩者是同一個語彙，但拆成兩個開關 ──
+
+   §5.4 的語彙表把「塵點與刮痕」寫成**一列**，§5.5 的分級表也只有一欄
+   「塵點刮痕」。所以拆成兩個開關**不會**讓種類數變成 2 —— 種類算的是
+   語彙，不是開關。合計面積預算也仍然是同一份。
+
+   拆開的實據來自決策 9 自己的理由：它把塵點排在弧線後面，寫的是
+   「文字編輯器裡的塵點會被當成螢幕髒污或壞點」。**那個理由對刮痕不成立**
+   —— 一條 1px 的縱向斷續刮痕不會被當成壞點，它讀起來就是底片的損傷。
+   兩者被同一條規則綁在一起時，刮痕是被塵點的理由連坐的。
+
+   ── 預設值：兩者皆關 ──
+
+   刮痕曾短暫預設開啟過，目視後由使用者要求移除。它連帶把 C 級的預設
+   狀態推成「弧線 + 刮痕 = 2 種」而超出上限 1，當時登記成一筆有主的偏離；
+   預設關掉之後那筆偏離隨之取消，**預設值回到完全合規**。
+
+   兩者都留在主題裡當可選項（§5.4 的語彙表有它們），
+   Style Settings 的開關是「刮痕」與「塵點」。開啟刮痕會再次讓筆記頁
+   變成 2 種 —— 那是使用者自己的取捨，README（Phase 9）須列出。
+
+   ── 為什麼用變數組裝而不是每種組合各寫一條規則 ──
+
+   塵點與刮痕畫在同一個元素的 background-image 上，而那是**一份清單**：
+   兩條規則合寫會互相整條取代。窮舉組合要 3 個級別 × 3 種開關狀態 = 9 條
+   又長又幾乎相同的規則。
+
+   改成把圖層清單、尺寸清單、位置清單各存進一組變數，繪製規則只有一條。
+   關閉時變數是 `none` / `auto` / `0 0` —— 一個 `none` 圖層是合法的，
+   它只是不畫東西，而三份清單的**索引仍然對齊**。索引一旦錯開，
+   尺寸就會套到別的圖層上，而 CSS 不會報錯。
+
+   位置全部寫死，不隨機 —— §5.4 明文：隨機會讓每次重載的分布不同，
+   違反「顆粒為靜態材質」。
+
+   ── 面積換算（§5.4：1280×800 上限約 1000px²，即 0.1%）──
+
+     刮痕 A/B：3 條 × 60px × 0.65 著色比 ≈ 117px²
+     刮痕 C  ：3 條 × 30px × 0.65          ≈  58px²   ← 長度減半
+     塵點 A/B：8 個 2px                      =  32px²
+     塵點 C  ：4 個 2px                      =  16px²   ← 數量減半
+
+   兩者全開時 A/B 149px²、C 74px²，在 1280×800 上分別是 0.015% 與 0.007%。 */
+
+/* 預設：兩者皆關。三份清單索引對齊 —— 關閉時留一個 none 佔位，
+   索引一旦錯開，尺寸就會套到別的圖層上，而 CSS 不會報錯。 */
+body .mod-root .workspace-leaf-content {
+  --kage-dots-img: none;
+  --kage-dots-size: auto;
+  --kage-dots-pos: 0 0;
+
+  --kage-scr-img: none;
+  --kage-scr-size: auto;
+  --kage-scr-pos: 0 0;
+}
+
+/* 刮痕開啟。 */
+body.kage-decor-scratch .mod-root .workspace-leaf-content {
+  --kage-scr-img: var(--kage-scratch-dash), var(--kage-scratch-dash),
+                  var(--kage-scratch-dash);
+  --kage-scr-size: 1px var(--kage-scratch-len), 1px var(--kage-scratch-len),
+                   1px var(--kage-scratch-len);
+  --kage-scr-pos: 22% 40%, 61% 12%, 84% 66%;
+}
+
+/* C 級：刮痕長度減半（§5.5「面積減半」）。 */
+body .mod-root .workspace-leaf-content[data-type="markdown"] {
+  --kage-scratch-len: 30px;
+}
+
+/* 塵點開啟：A/B 八顆。 */
+body.kage-decor-dust .mod-root .workspace-leaf-content:where(
+  [data-type="empty"],
+  [data-type="graph"], [data-type="localgraph"],
+  [data-type="canvas"], [data-type="bases"]) {
+  --kage-dots-img:
+    var(--kage-dust-dot), var(--kage-dust-dot), var(--kage-dust-dot), var(--kage-dust-dot),
+    var(--kage-dust-dot), var(--kage-dust-dot), var(--kage-dust-dot), var(--kage-dust-dot);
+  --kage-dots-size:
+    var(--kage-dust-size) var(--kage-dust-size), var(--kage-dust-size) var(--kage-dust-size),
+    var(--kage-dust-size) var(--kage-dust-size), var(--kage-dust-size) var(--kage-dust-size),
+    var(--kage-dust-size) var(--kage-dust-size), var(--kage-dust-size) var(--kage-dust-size),
+    var(--kage-dust-size) var(--kage-dust-size), var(--kage-dust-size) var(--kage-dust-size);
+  --kage-dots-pos:
+    11% 19%, 27% 62%, 38% 8%, 54% 84%,
+    69% 31%, 76% 71%, 88% 14%, 93% 55%;
+}
+
+/* 塵點開啟：C 級四顆，且**只在弧線關閉時**才畫。
+   這一條保留決策 9 的原始理由 —— 文字編輯區裡的塵點會被當成螢幕壞點 ——
+   而該理由對刮痕不成立，所以刮痕不受這個條件約束。 */
+body.kage-decor-dust.kage-decor-off .mod-root
+  .workspace-leaf-content[data-type="markdown"] {
+  --kage-dots-img:
+    var(--kage-dust-dot), var(--kage-dust-dot),
+    var(--kage-dust-dot), var(--kage-dust-dot);
+  --kage-dots-size:
+    var(--kage-dust-size) var(--kage-dust-size), var(--kage-dust-size) var(--kage-dust-size),
+    var(--kage-dust-size) var(--kage-dust-size), var(--kage-dust-size) var(--kage-dust-size);
+  --kage-dots-pos: 11% 19%, 38% 8%, 69% 31%, 88% 14%;
+}
+
+/* 唯一的繪製規則。 */
+body .mod-root .workspace-leaf-content:where(
+  [data-type="empty"],
+  [data-type="graph"], [data-type="localgraph"],
+  [data-type="canvas"], [data-type="bases"],
+  [data-type="markdown"]) .view-content {
+  background-image: var(--kage-dots-img), var(--kage-scr-img);
+  background-repeat: no-repeat;
+  background-size: var(--kage-dots-size), var(--kage-scr-size);
+  background-position: var(--kage-dots-pos), var(--kage-scr-pos);
+}
