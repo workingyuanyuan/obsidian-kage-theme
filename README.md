@@ -27,7 +27,9 @@
 
 | 暗色（預設） | 紙張模式 |
 |---|---|
-| ![暗色模式](screenshot.png) | ![紙張模式](screenshot-light.png) |
+| ![暗色模式](screenshot/dark.png) | ![紙張模式](screenshot/paper.png) |
+
+![關聯圖](screenshot/graph.png)
 
 紙張模式跟隨 Obsidian 的「基本佈景主題」設定（明亮／深色／系統），
 不需要另外切換。
