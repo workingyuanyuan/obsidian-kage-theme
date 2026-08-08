@@ -25,17 +25,22 @@ settings:
   -
     id: kage-bg-heading
     title: 背景材質
-    description: 漏光與顆粒的強度。預設值經過像素驗收，改動後可能跌出規格。
+    description: >
+      漏光（暗色）與泛黃（紙張）的強度，以及顆粒。兩式共用同一組數值 ——
+      只有預設值經過像素驗收，改動後可能跌出規格，README 有實測清單。
     type: heading
     level: 2
     collapsed: false
   -
     id: kage-leak-tier
-    title: 漏光強度
+    title: 構圖強度（漏光／泛黃）
     description: >
       對應設計語言的三種頁型級別。預設 C 閱讀型，是三級中最保守的一級，
       適合長時間閱讀筆記；A 敘事型最強。此為全視窗的單一設定，
       不隨頁型自動切換。視窗較窄時仍會自動降階。
+      暗色下控制的是暖色漏光，紙張模式下是邊緣泛黃 —— 同一組數值，
+      只有顏色與混合模式不同。**A 與 B 級在部分視窗寬度下未通過驗收**，
+      實測清單見 README。
     type: class-select
     default: kage-tier-c
     allowEmpty: false
@@ -52,7 +57,11 @@ settings:
   -
     id: kage-grain-opacity
     title: 顆粒強度
-    description: 底片顆粒的不透明度。預設 0.10；驗收範圍是殘差 SD 6–14。
+    description: >
+      底片顆粒的不透明度。預設 0.10；驗收範圍是殘差 SD 6–14。
+      **「弱 0.085」在紙張模式下 SD 只有 5.82，跌出下限** ——
+      紙張的顆粒走 multiply，振幅正比於底色（232.7）而非 255。
+      暗色下三檔都合規。
     type: variable-select
     default: '0.10'
     allowEmpty: false
@@ -66,6 +75,86 @@ settings:
       -
         label: 強 0.12
         value: '0.12'
+  -
+    id: kage-decor-heading
+    title: 裝飾語彙
+    description: >
+      兩種裝飾各自獨立。設計語言依頁型分級規定了同時生效的種類上限
+      （筆記 1 種、graph/canvas/bases 2 種、空白頁 3 種），
+      超出的部分由主題自行壓抑，不會因為全部打開就全部出現。
+      裝飾層不分明暗兩式，顏色由 token 隨介質切換。
+    type: heading
+    level: 2
+    collapsed: false
+  -
+    id: kage-decor-onoff
+    title: 構圖線
+    description: >
+      1px 構圖線，兩端穿出畫面外。條數依頁型分級：
+      空白頁三條、graph / canvas / bases 兩條、筆記頁一條。
+      這是唯一預設開啟的裝飾，所以用 class-select 而非 class-toggle：
+      class-toggle 在外掛未安裝時 class 不存在，預設值會變成關閉。
+    type: class-select
+    default: kage-decor-on
+    allowEmpty: false
+    options:
+      -
+        label: 開（預設）
+        value: kage-decor-on
+      -
+        label: 關
+        value: kage-decor-off
+  -
+    id: kage-decor-shape
+    title: 構圖形狀
+    description: >
+      設計語言的語彙原文是「1px 大半徑圓弧**或構圖線**」—— 直線與弧線同屬
+      一個語彙、共用同一份預算，切換的是形狀而不是規格。
+      弧線是掃過畫面的大半徑曲線，細線是穿出畫面的直線構圖線。
+      條數不受此項影響（空白頁三條、graph / canvas / bases 兩條、筆記頁一條）。
+      預設是弧線，而弧線在 CSS 裡是「沒有任何 class」的狀態 ——
+      這樣沒裝 Style Settings 的使用者拿到的也是預設值。
+    type: class-select
+    default: kage-decor-curve
+    allowEmpty: false
+    options:
+      -
+        label: 弧線（預設）
+        value: kage-decor-curve
+      -
+        label: 細線
+        value: kage-decor-line
+  -
+    id: kage-decor-full
+    title: 筆記頁也用完整的三條
+    description: >
+      **超出設計語言的規範，預設關閉。** 設計語言對閱讀型頁面（筆記）
+      規定「幾何細線至多一條」，依據是正文欄背景的可用暗區寬度。
+      打開後筆記頁改用與空白頁相同的三條（形狀依「構圖形狀」而定），
+      畫面更接近設計稿的構圖，但正文欄背景會多出兩處局部提亮，
+      窄視窗未經驗收。
+    type: class-toggle
+    default: false
+  -
+    id: kage-decor-scratch
+    title: 刮痕
+    description: >
+      1px 縱向斷續刮痕，位置固定不隨機，在筆記頁上長度減半。預設關閉。
+      與塵點同屬設計語言的「塵點與刮痕」語彙、共用同一份面積預算，
+      所以兩者都開仍然只算一種裝飾。
+      注意：開啟後刮痕會與構圖線同時出現在筆記頁，那是 2 種，超出該級的
+      上限 1 —— 屬使用者自己的取捨，詳見 README。
+    type: class-toggle
+    default: false
+  -
+    id: kage-decor-dust
+    title: 塵點
+    description: >
+      2px 塵點，位置固定不隨機，在筆記頁上數量減半。預設關閉。
+      在筆記頁上另外只在「構圖線」關閉時才生效 —— 文字編輯區裡的塵點
+      會被當成螢幕髒污或壞點，這個理由對刮痕不成立，所以刮痕沒有這個限制。
+    type: class-toggle
+    default: false
 
 */
 

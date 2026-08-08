@@ -19,3 +19,21 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+## 出處聲明
+
+本主題的設計語言、色彩 token、顆粒素材與部分量測程式碼移植自
+**kage-visual-kit**（同一作者的另一個專案，MIT 授權）。逐字移植的部分：
+
+| 本倉庫 | 來源 |
+| --- | --- |
+| `src/00-tokens.css` 的 45 個色彩 token | `spec/tokens.json` |
+| `src/10-background.css` 的背景四層結構 | `impl/base.css` 的 `.bg-fixed` |
+| `assets/grain-200.png` | `assets/img/grain-200.png`（位元組相同）|
+| `tools/lib/png.mjs` | `tools/lib/png.mjs`（未修改）|
+| `tools/lib/bg.mjs` | `tools/lib/bg.mjs`（未修改）|
+
+kage-visual-kit 的 MIT 授權條款與上方相同，著作權聲明一併適用於
+上表所列的部分。`tools/lib/paper.mjs` 是本專案新寫的，不屬移植範圍。
