@@ -4,3 +4,6 @@ tmp/
 .DS_Store
 
 # theme.css 是 build 產物，但必須進版控 —— Obsidian 主題市集直接抓它。
+
+# 本機開發代理指示，與佈景主題無關
+CLAUDE.md
