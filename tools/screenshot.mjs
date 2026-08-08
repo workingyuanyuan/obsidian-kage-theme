@@ -9,8 +9,14 @@
 // 摩爾紋色斑，而面積平均會把它平均成正確的中灰。換句話說，用錯縮圖法
 // 的縮圖看起來會像另一個主題。
 //
+// 取材同樣不是細節。這張圖會**發布**，而 Obsidian 的畫面上到處是作者
+// vault 的內容：分頁列、檔案樹、筆記本體。預設「挑最長的筆記」對驗收
+// 探針是對的（捲得動才驗得了跨截圖穩定度），對縮圖是錯的。所以這裡
+// 用 --file 指定一篇拿得出去的筆記，並把檔案樹收合到只剩資料夾名。
+//
 // 用法：
 //   node tools/screenshot.mjs [--light] [--width=1920] [--out=screenshot.png]
+//                             [--file=<vault 內路徑>]
 
 import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -53,7 +59,8 @@ function boxResize(img, dw, dh) {
 
 const stopFrames = keepFramesAlive();
 const themeBefore = evalJSON('(()=>JSON.stringify({t:app.vault.getConfig("theme")}))()').t;
-const tmpLeaf = ensureMarkdownLeaf({ force: true, longest: true });
+const file = arg('file', null);
+const tmpLeaf = ensureMarkdownLeaf({ force: true, longest: !file, file });
 
 try {
   if (light) {
@@ -62,22 +69,35 @@ try {
   }
 
   // 作用中窗格設成筆記，並捲到頂 —— 縮圖要看得到標題與正文的排印階梯。
+  // 優先用本次自己開的那個 leaf；沒有才退回主文區的第一個。
   evalJSON(
     "(()=>{const root=document.querySelector('.mod-root');" +
     "const ls=app.workspace.getLeavesOfType('markdown').filter(l=>root.contains(l.containerEl));" +
-    "if(ls.length)app.workspace.setActiveLeaf(ls[0],{focus:false});" +
+    "const l=window.__kageProbeLeaf ?? ls[0];" +
+    "if(l)app.workspace.setActiveLeaf(l,{focus:false});" +
     "const s=document.querySelector('.workspace-leaf.mod-active .cm-scroller');" +
     "if(s)s.scrollTop=0;return JSON.stringify({n:ls.length})})()");
 
-  // 只留作用中的那一個分頁標籤。
+  // 檔案樹收合到只剩最上層資料夾。理由與隱藏未選取分頁相同：展開的樹會把
+  // 作者 vault 裡的筆記檔名一起發布出去，那些不屬於這個專案。
+  const collapsed = evalJSON(
+    "(()=>{const v=app.workspace.getLeavesOfType('file-explorer')[0]?.view;" +
+    "if(!v||!v.tree)return JSON.stringify({ok:false});" +
+    "v.tree.setCollapseAll(true);return JSON.stringify({ok:true})})()");
+  if (!collapsed.ok) console.error('⚠ 檔案樹沒有收合 —— 縮圖可能帶出其他筆記檔名，發布前請目視確認');
+
+  // 只留作用中的那一個分頁標籤，並且檔案樹只留資料夾。
   //
-  // 這不是為了畫面好看：screenshot.png 會**發布**，而分頁列會把作者 vault
-  // 裡其他筆記的標題一起帶出去。那些標題不屬於這個專案，也不該由一張
-  // 市集縮圖公開。隱藏的是未選取的標籤，畫面其餘部分完全是實機渲染。
+  // 這不是為了畫面好看：screenshot.png 會**發布**，而分頁列與檔案樹會把
+  // 作者 vault 裡其他筆記的標題一起帶出去。那些標題不屬於這個專案，
+  // 也不該由一張市集縮圖公開。收合只能藏起資料夾**裡面**的檔案，
+  // 根目錄的檔案照樣露在外面，所以這裡再補一條 .nav-file。
+  // 隱藏的僅止於此，畫面其餘部分完全是實機渲染。
   evalJSON(
     '(()=>{let s=document.getElementById("kage-shot");' +
     'if(!s){s=document.createElement("style");s.id="kage-shot";document.head.appendChild(s)}' +
-    's.textContent=".workspace-tab-header:not(.is-active){display:none}";' +
+    's.textContent=".workspace-tab-header:not(.is-active){display:none}' +
+    '.nav-files-container .nav-file{display:none}";' +
     'return JSON.stringify({ok:1})})()');
   sleep(400);
 
