@@ -31,19 +31,60 @@ if (parts.length === 0) throw new Error('src/ 裡沒有任何 CSS');
 
 const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'));
 
-const header = `/* GENERATED — 由 tools/build.mjs 產出，請勿直接編輯。
-   來源為本倉庫的 src/*.css，直接改這個檔會被下次 build 靜默蓋掉。
+const header = `/* ${THEME_NAME} v${manifest.version} — https://github.com/${
+  manifest.authorUrl.split('/').pop()}/obsidian-kage-theme
 
-   ${THEME_NAME} v${manifest.version}
-   設計語言與顆粒素材源自 kage-visual-kit。 */
+   GENERATED. Built from src/*.css by tools/build.mjs; edits here are lost on
+   the next build. Comments are stripped from this artefact — the reasoning
+   behind every rule lives next to it in src/.
 
-/* 顆粒源：kage-visual-kit assets/grain-200.png
-   200×200、8-bit 灰階、固定種子、mean 127.73 / SD 75.10。 */
+   Design language and grain asset ported from kage-visual-kit. See NOTICE.md.
+   Grain: 200x200, 8-bit greyscale, fixed seed, mean 127.73 / SD 75.10. */
+
 body { --kage-grain-url: ${grainURI}; }
 `;
 
+/**
+ * 去掉註解。
+ *
+ * src/ 的註解是這個專案的主要文件 —— 每一條規則為什麼長這樣、踩過哪個坑，
+ * 都寫在旁邊。但那些是給**讀原始碼的人**看的，而 theme.css 是給 Obsidian
+ * 載入的產物：實測 120 KB 裡註解佔 56 KB（47%），比全部 CSS 規則還多，
+ * 上架檢查因此報「檔案比建議值大」。註解留在 src/，產物不帶。
+ *
+ * 不用單純的 /\/\*.*?\*\//g：那會把字串內容裡的 "/*" 當成註解開頭。
+ * 這裡逐字元掃，遇到引號就整段跳過。（顆粒的 base64 不含 `*`，
+ * 所以它本身不會被誤判，但 content: "…" 之類的宣告將來可能會。）
+ */
+function stripComments(src) {
+  let out = '', i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === '"' || c === "'") {
+      const q = c; out += c; i++;
+      while (i < src.length && src[i] !== q) {
+        if (src[i] === '\\') { out += src[i]; i++; }
+        out += src[i]; i++;
+      }
+      out += src[i] ?? ''; i++;
+      continue;
+    }
+    if (c === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2);
+      i = end === -1 ? src.length : end + 2;
+      // 註解整段消失時，把它獨佔的那些空行也一起收掉
+      while (/[ \t]/.test(src[i] ?? '')) i++;
+      if (src[i] === '\n') i++;
+      continue;
+    }
+    out += c; i++;
+  }
+  // 連續空行壓成一行，行尾空白去掉
+  return out.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n');
+}
+
 const body = parts
-  .map(f => `\n/* ═══ src/${f} ═══ */\n${readFileSync(join(SRC, f), 'utf8')}`)
+  .map(f => `\n/* ${f} */\n${stripComments(readFileSync(join(SRC, f), 'utf8'))}`)
   .join('\n');
 
 const css = header + body;

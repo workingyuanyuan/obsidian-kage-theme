@@ -658,3 +658,61 @@ transparent，好讓漏光與顆粒透上來。Obsidian 的浮層也用同一組
 `--matrix` 暗 20/20 · 紙 20/20；`probe-comp` 兩式 exit 0；
 `lint-tokens` / `lint-settings` / `probe-layout` / `probe-views` / `probe-decor` 全 0；
 `probe-chrome` 仍只有 `.mod-cta` 4.01（規格指定）。
+
+---
+
+## 上架自動檢查的四則警告（1.0.2）
+
+送審頁的自動檢查給了四則 warning。它們不擋 publish，但其中三則是真的。
+
+### 一、授權未被識別 —— 真的，已修
+
+`LICENSE` 開頭是逐字的 MIT 全文，但後面接了一段中文出處聲明。GitHub 的
+licensee 是**整檔比對**，多出來的 17 行把相似度壓到門檻以下，於是判定
+「沒有可辨識的授權」。出處聲明搬到 `NOTICE.md`（中英雙語），LICENSE 只留
+純 MIT。
+
+### 二、theme.css 過大 —— 真的，已修
+
+實測 119,982 bytes 的組成：
+
+| 成分 | bytes | 佔比 |
+|---|---|---|
+| 註解 | 56,172 | **47%** |
+| CSS 規則 | 38,628 | 32% |
+| 顆粒 base64 | 25,182 | 21% |
+
+註解比規則本身還多。那些註解是這個專案的主要文件（每條規則為什麼長這樣、
+踩過哪個坑），但讀者是**看原始碼的人**，而 `theme.css` 是給 Obsidian 載入的
+產物。build 改成產出時去註解，src/ 一個字都沒動：**119,982 → 64,206 bytes（−46%）**。
+
+去註解不能用 `/\/\*.*?\*\//g` —— 那會把字串裡的 `/*` 當成註解開頭。改成逐字元
+掃、遇引號整段跳過。（顆粒的 base64 不含 `*`，本身不會被誤判，但將來若有
+`content: "…"` 就會。）
+
+回歸：矩陣暗 20/20、紙 20/20，七支探針全 exit 0。
+
+### 三、README 不是英文 —— 真的，已修
+
+目錄是英語為主，官方明文要求英文說明。`README.md` 改寫為英文，中文版移到
+`README.zh.md`，兩邊互相連結（與姐妹專案同一個做法）。
+
+### 四、`text-decoration` 部分支援 —— 誤報，不動
+
+檢查器說 `text-decoration` 這個 feature 在 Obsidian 1.4.5 上「只有部分支援」，
+指向六行。那六行用的是四個 longhand：
+
+| 屬性 | Chromium 起始版本 |
+|---|---|
+| `text-decoration-color` | 57 |
+| `text-decoration-style` | 57 |
+| `text-underline-offset` | 87 |
+| `text-decoration-thickness` | 89 |
+
+Obsidian 1.4.5 的安裝檔是 Electron 25.8.0 ＝ **Chromium 114**，四個全部支援。
+caniuse 把 `text-decoration` 整個 feature 標成 partial，是因為 Chromium 不支援
+`text-decoration-skip` 那一族 —— 而本主題沒有用到任何一個。
+
+這四行不是可有可無的裝飾：`#a95d35` 作連結是 3.98:1，低於 AA，規格要求它
+**必須**搭配底線補償，`probe-comp.mjs` 每次都驗證底線真的在。拿掉它們會把一個
+已登記的規格偏離變成真正的違規。所以這則警告不處理，理由記在這裡。

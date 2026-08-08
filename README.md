@@ -1,92 +1,109 @@
 <div align="center">
   <h1>影</h1>
-  <p><b>光在畫面外，影在畫面裡。</b></p>
+  <p><b>Light lives outside the frame; shadow lives within it.</b></p>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-a95d35.svg?style=flat-square" alt="License"></a>
   <img src="https://img.shields.io/badge/Obsidian-1.5.0%2B-a95d35.svg?style=flat-square" alt="Obsidian">
   <img src="https://img.shields.io/badge/modes-dark%20%2F%20light-a95d35.svg?style=flat-square" alt="Modes">
-  <p>Obsidian 佈景主題</p>
+  <p>An Obsidian theme · <a href="README.zh.md">中文</a></p>
 </div>
 
-## 什麼是影？
+## What is Kage?
 
-影（kage，かげ）是光留下的痕跡。這是一套給 Obsidian 的佈景主題，
-要重現的是復古而精緻的紙質書與印刷品落在手上的重量 ——
-啞光的表面、印刷的線條、受控的磨損、翻頁時指腹感覺到的纖維。
-螢幕沒有這些，所以要把它們一層一層疊回去，直到畫面上的銳利被磨掉。
+Kage (影, かげ) is the trace light leaves behind. This theme rebuilds, on
+screen, the weight of a well-made printed book: matte surfaces, pressed
+lines, controlled wear, the fibre your fingertip finds when turning a page.
+A screen has none of that, so it is layered back in until the sharpness of
+the display has been worn down.
 
-光源錨在畫面之外。畫面裡只看得到它衰減的尾端，於是中央沉暗、邊緣亮出 ——
-與相機的暗角相反，因為這裡的光從來不從正面來。文字落在最暗的那一塊，
-讀起來像油墨壓進了紙裡。
+The light source is anchored outside the frame. Only its decaying tail
+reaches the page, so the centre stays dark and the edges glow — the opposite
+of a camera vignette, because here the light never comes from the front.
+Text sits in the darkest part, reading like ink pressed into paper.
 
-材質承擔氣氛，文字承擔結構。這是分工，也是紀律：
-版面上該清楚的地方不許被氣氛蓋掉。
+Material carries atmosphere, text carries structure. That division is also
+the discipline: nothing that has to stay legible is allowed to be swallowed
+by mood.
 
-## 展示
+## Gallery
 
-同一篇筆記，同一套規格，兩種介質。
+One note, one specification, two media.
 
-| 暗色（預設） | 紙張模式 |
+| Dark (default) | Paper mode |
 |---|---|
-| ![暗色模式](screenshot/dark.png) | ![紙張模式](screenshot/paper.png) |
+| ![Dark mode](screenshot/dark.png) | ![Paper mode](screenshot/paper.png) |
 
-![關聯圖](screenshot/graph.png)
+![Graph view](screenshot/graph.png)
 
-紙張模式跟隨 Obsidian 的「基本佈景主題」設定（明亮／深色／系統），
-不需要另外切換。
+Paper mode follows Obsidian's own *Base color scheme* setting (Light / Dark /
+System). There is nothing extra to switch.
 
-## 安裝
+## Install
 
-**從社群佈景主題**：設定 → 外觀 → 佈景主題 → 管理 → 搜尋 **Kage**。
+**From community themes:** Settings → Appearance → Themes → Manage → search
+for **Kage**.
 
-**手動安裝**：把 `theme.css` 與 `manifest.json` 放進
-`<vault>/.obsidian/themes/Kage/`，然後在設定 → 外觀 → 佈景主題選 Kage。
-資料夾名必須逐字是 `Kage`。
+**Manually:** put `theme.css` and `manifest.json` into
+`<vault>/.obsidian/themes/Kage/`, then pick Kage under Settings → Appearance
+→ Themes. The folder name must be exactly `Kage`.
 
-需要 Obsidian **1.5.0** 以上，且安裝檔（設定 → 關於 → Installer version）
-不早於 **1.4.5**。安裝檔太舊時 Obsidian 內建的瀏覽器引擎不認得主題用到的
-色彩混合語法，高亮的底色會變透明 —— 重新下載一次安裝檔即可，vault 不受影響。
+Requires Obsidian **1.5.0** or newer, with an **installer** (Settings → About
+→ Installer version) no older than **1.4.5**. On an older installer,
+Obsidian's built-in browser engine does not understand the colour-mixing
+syntax the theme relies on and highlight backgrounds turn transparent —
+downloading the installer again fixes it, and your vault is untouched.
 
-## 設計
+## Design
 
-**背景是疊出來的，不是塗上去的。** 繪製基色純黑，暖色漏光以 `screen` 疊上，
-底片顆粒永遠在最上層。看到的那個深灰是疊完的結果，不是誰的色碼。
+**The background is layered, not painted.** The drawn base is pure black, a
+warm light leak is added with `screen`, and film grain always sits on top.
+The dark grey you see is the result of that stack, not anyone's hex value.
 
-**顆粒是靜態材質。** 200×200 的灰階圖，固定種子產生。它不閃爍、不位移、
-不隨捲動變化 —— 是紙的纖維，不是螢幕的雜訊。
+**Grain is a static material.** A 200×200 greyscale image from a fixed seed.
+It never flickers, shifts, or moves with scrolling — paper fibre, not screen
+noise.
 
-**漏光依頁型分級。** 色相 18–30°，敘事型最濃、閱讀型最淡。
-筆記頁預設走最淡的那一級：氣氛留給側欄與空白，正文欄保持乾淨。
+**The leak is graded by page type.** Hue 18–30°, strongest for narrative
+pages and faintest for reading pages. Notes use the faintest grade by
+default: atmosphere goes to the sidebars and the margins, the text column
+stays clean.
 
-**紙張模式是同一套規格的鏡像。** 基色換成泛黃的紙，漏光換成邊緣的黃斑並改走
-`multiply`，顆粒同一張圖、同一個強度，也改走 `multiply` ——
-於是暗色是光打在畫面邊緣，紙張是光從紙的中央透出來。
-所有門檻的數字一個都沒改，改的只有它們被套用的方向。
+**Paper mode mirrors the same specification.** The base becomes aged paper,
+the leak becomes edge yellowing and switches to `multiply`, and the grain —
+the same image at the same strength — switches to `multiply` too. Dark mode
+is light striking the edges of the frame; paper mode is light coming through
+the sheet. Every threshold keeps its number; only the direction flips.
 
-**排印由襯線主導。** 標題與正文都走襯線，無襯線只承擔導覽、日期與序號。
-正文行寬控制在 45–75 個拉丁字元，跨字級與字族都成立。
+**Typography is serif-led.** Headings and body are both serif; sans is
+reserved for navigation, dates and ordinals. Body measure stays within 45–75
+Latin characters across font sizes and families.
 
-**裝飾克制。** 圓角 1px，陰影上限 `0 1px 0` —— 不做懸浮卡片。
-構圖線、刮痕、塵點都在，但閱讀頁面同時只准出現一種。
+**Decoration is restrained.** 1px corners, shadows capped at `0 1px 0` — no
+floating cards. Composition lines, scratches and dust are all available, but
+a reading page may show only one kind at a time.
 
-**單一強調色系。** 橘棕貫穿連結、按鈕、選取態與圖表，色彩層級靠明度差異
-而非色相數量。因此「外觀 → 強調色」那個色相環對本主題不會有反應，這是刻意的。
+**One accent family.** Orange-brown runs through links, buttons, selection
+and graphs; colour hierarchy comes from luminance, not from more hues. As a
+result the Appearance → Accent colour wheel has no effect on this theme.
+That is deliberate.
 
-## Style Settings（選配）
+## Style Settings (optional)
 
-安裝 [Style Settings](https://github.com/mgmeyers/obsidian-style-settings)
-外掛後可調整下列項目。**沒裝外掛時，主題就是預設值**，功能完整。
+With the [Style Settings](https://github.com/mgmeyers/obsidian-style-settings)
+plugin installed, the following can be adjusted. **Without the plugin the
+theme runs at its defaults** and is fully functional.
 
-| 項目 | 預設 | 其他選項 |
+| Setting | Default | Alternatives |
 | --- | --- | --- |
-| 構圖強度（漏光／泛黃） | C 閱讀型 | A 敘事型、B 結構型 |
-| 顆粒強度 | 0.10 | 0.085、0.12 |
-| 構圖線 | 開 | 關 |
-| 構圖形狀 | 弧線 | 細線 |
-| 筆記頁也用完整三條 | 關 | 開 |
-| 刮痕 | 關 | 開 |
-| 塵點 | 關 | 開 |
+| Composition strength (leak / yellowing) | C, reading | A narrative, B structural |
+| Grain strength | 0.10 | 0.085, 0.12 |
+| Composition line | on | off |
+| Composition shape | arc | thin line |
+| Full three lines on note pages | off | on |
+| Scratches | off | on |
+| Dust | off | on |
 
-## 授權
+## Licence
 
-MIT。設計語言、色彩 token、顆粒素材與部分量測程式碼移植自
-**kage-visual-kit**（同一作者，MIT）—— 逐項出處列在 `LICENSE`。
+MIT. The design language, colour tokens, grain asset and part of the
+measurement code are ported from **kage-visual-kit** (same author, MIT) —
+itemised in [NOTICE.md](NOTICE.md).
