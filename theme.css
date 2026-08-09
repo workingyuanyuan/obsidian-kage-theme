@@ -1,4 +1,4 @@
-/* Kage v1.0.3 — https://github.com/workingyuanyuan/obsidian-kage-theme
+/* Kage v1.0.4 — https://github.com/workingyuanyuan/obsidian-kage-theme
 
    GENERATED. Built from src/*.css by tools/build.mjs; edits here are lost on
    the next build. Comments are stripped from this artefact — the reasoning
@@ -1194,6 +1194,26 @@ body {
 
 .graph-color-group.drag-ghost {
   background-color: var(--kage-surface);
+}
+
+.bases-thead,
+.bases-table-footer,
+.graph-color-group.drag-ghost {
+  isolation: isolate;
+}
+
+.bases-thead::after,
+.bases-table-footer::after,
+.graph-color-group.drag-ghost::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--kage-grain-opacity);
+  background-image: var(--kage-grain-url);
+  background-size: var(--kage-grain-size) var(--kage-grain-size);
+  mix-blend-mode: normal;
 }
 
 .workspace-leaf-content[data-type="graph"] .view-content,

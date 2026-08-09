@@ -185,6 +185,40 @@ body {
   background-color: var(--kage-surface);
 }
 
+/* ── 不透明的表面一律要鋪顆粒 ──
+
+   §5.2 禁止「沒有顆粒的純色面板」。只給表面色不給顆粒，畫面上會多出一條
+   與周圍材質脫節的棕色帶 —— 它不透明了，但它不屬於這個畫面。
+   §6.3 對「非全幅容器」的規定是**表面色加顆粒層**，兩件事，不是一件。
+
+   宣告與 40-chrome.css 的 .menu / .popover / .suggestion-container::after
+   逐字相同，刻意如此：這三處是同一種東西（有明確邊界的內容表面），
+   任何一邊改了顆粒作法，另一邊必須跟著改。
+
+   顆粒層用 absolute + z-index: -1，需要 isolation 建立堆疊脈絡，
+   否則負 z-index 會連元素自己的背景一起穿過去（見 40-chrome.css 的長註）。
+   .bases-thead 與 .bases-table-footer 本來就有 z-index，isolation 只是
+   把「顆粒必須落在背景之上、內容之下」這件事寫死，不改變版面。 */
+.bases-thead,
+.bases-table-footer,
+.graph-color-group.drag-ghost {
+  isolation: isolate;
+}
+
+.bases-thead::after,
+.bases-table-footer::after,
+.graph-color-group.drag-ghost::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--kage-grain-opacity);
+  background-image: var(--kage-grain-url);
+  background-size: var(--kage-grain-size) var(--kage-grain-size);
+  mix-blend-mode: normal;
+}
+
 
 /* ── 三種檢視共用：容器不自帶不透明底 ──
 
