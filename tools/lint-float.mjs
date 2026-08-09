@@ -40,16 +40,51 @@ const ALLOW = [
   [/^\.community-modal-/, '同上：社群面板在 .modal 內'],
   [/^\.password-item:hover$/, '同上：位於 .modal 內'],
   [/^\.search-result-file-match:hover /, '搜尋結果在側欄內，側欄是不透明表面'],
+  [/^\.mobile-|^\.is-mobile\b/, '行動版不在驗收矩陣內（README〈沒做的〉）'],
+  [/workspace-tab-header\.is-active$/,
+   '分頁標題本來就刻意透明：選取態走底線與米白字，不用膠囊底（§3.2 禁止大型彩色膠囊）。' +
+   '分頁列位在工作區上緣，不會有內容從它底下捲過'],
+  [/^\.mod-macos.*sidebar-toggle-button/,
+   'macOS 專屬的無框視窗按鈕，位於分頁列上，同樣沒有捲動內容從底下經過'],
+  [/^\.search-result-file-matches$/,
+   '搜尋結果容器在側欄內，側欄有全域的表面色與顆粒；它不浮在任何東西之上'],
   [/^\.file-embed$/,
    '嵌入區塊在筆記**內**，透明只會露出筆記自己的背景 —— 沒有兩層文字互疊的問題。' +
    '§5.4 的表面色留給有明確邊界的浮層，不是每一個區塊。它的 :hover 另外補（見 40-chrome.css）'],
 ];
 
+// 掃的不是「名字是那四個變數之一」，而是「背景**實際解析出來**是全透明」。
+//
+// 第一版只比對四個變數名，因此漏掉了 `.bases-thead`：它寫的是
+// `var(--bases-table-header-background)`，那個變數自己才指到
+// --background-primary。多一層間接就看不見了。現在改成把變數拿到 body 上
+// 算一次計算值 —— 中間隔幾層都無所謂。
+//
+// 同時把 `position: sticky / fixed` 納入判定範圍。浮層之外，sticky 元素
+// 同樣會疊在捲動內容上，透明的後果一模一樣（第五次就是撞在這裡）。
 const r = runScript(`
 (() => {
-  const VARS = ['--background-primary','--background-primary-alt',
-                '--background-secondary','--background-secondary-alt'];
   const app = [], theme = new Set();
+  const cs = getComputedStyle(document.body);
+  // 只看「經過變數」的宣告。app.css 直接寫 transparent 是它自己的意圖
+  // （多半是把某個狀態的底色清掉），不是背景層造成的；而解析不出值的
+  // 變數屬於 PDF.js 與行動版那幾套，本主題管不到。兩者都不該進判定。
+  const resolve = (v) => {
+    const m = /var\\(\\s*(--[\\w-]+)/.exec(v);
+    if (!m) return null;
+    const got = cs.getPropertyValue(m[1]).trim();
+    return got === '' ? null : got;
+  };
+  // 「全透明」只認 transparent 關鍵字與 alpha 為 0 的 rgba/hsla。
+  // 不能用「結尾是 , 0)」—— rgb(255, 255, 0) 的藍色通道也是 0，
+  // 第一版就這樣把三個純黃色的 PDF 標註判成透明。
+  const clear = (v) => {
+    if (v === 'transparent') return true;
+    const m = /^(?:rgba|hsla)\\(([^)]*)\\)$/.exec(v);
+    if (!m) return false;
+    const parts = m[1].split(/[,/]/).map(s => s.trim());
+    return parts.length === 4 && parseFloat(parts[3]) === 0;
+  };
 
   Array.from(document.styleSheets).forEach((sh) => {
     let rules; try { rules = sh.cssRules } catch (e) { return }
@@ -60,10 +95,12 @@ const r = runScript(`
         if (!r.selectorText) continue;
         const bg = r.style.getPropertyValue('background-color')
                 || r.style.getPropertyValue('background');
+        const pos = r.style.getPropertyValue('position');
         if (!bg) continue;
         for (const sel of r.selectorText.split(',').map(s => s.trim())) {
-          if (isTheme) theme.add(sel);
-          else if (VARS.some(v => bg.includes(v))) app.push({ sel, bg });
+          if (isTheme) { theme.add(sel); continue }
+          const got = resolve(bg);
+          if (got !== null && clear(got)) app.push({ sel, bg, got, pos });
         }
       }
     };
@@ -76,15 +113,18 @@ const r = runScript(`
 `);
 
 // 浮層語彙。掃到的是「會浮在筆記之上、或本身就是獨立表面」的東西。
-const FLOAT = /menu|popover|suggestion|tooltip|prompt|modal|dialog|notice|switcher|autocomplete|hover|password|community-modal|graph-controls|search-result-file-match|file-embed|workspace-tab-header/i;
+// `hover` 曾經單獨列在這裡，用意是 .hover-popover，結果把畫面上每一個
+// :hover 狀態都拖進來（67 條裡有一半是這樣來的）。改成只認浮窗本身。
+const FLOAT = /menu|hover-popover|suggestion|tooltip|prompt|modal|dialog|notice|switcher|autocomplete|password|community-modal|graph-controls|search-result-file-match|file-embed|workspace-tab-header|\.popover/i;
+const STICKY = /^(sticky|fixed)$/;
 
 const themeSel = new Set(r.theme);
 const rows = [];
-for (const { sel, bg } of r.app) {
-  if (!FLOAT.test(sel)) continue;
+for (const { sel, bg, got, pos } of r.app) {
+  if (!FLOAT.test(sel) && !STICKY.test(pos)) continue;
   const allow = ALLOW.find(([re]) => re.test(sel));
   if (allow?.[1]) { rows.push({ sel, bg, state: 'allow', why: allow[1] }); continue; }
-  rows.push({ sel, bg, state: themeSel.has(sel) ? 'ok' : 'MISS' });
+  rows.push({ sel, bg: `${bg} → ${got}`, state: themeSel.has(sel) ? 'ok' : 'MISS' });
 }
 
 const miss = rows.filter(x => x.state === 'MISS');

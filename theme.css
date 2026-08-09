@@ -1,4 +1,4 @@
-/* Kage v1.0.2 — https://github.com/workingyuanyuan/obsidian-kage-theme
+/* Kage v1.0.3 — https://github.com/workingyuanyuan/obsidian-kage-theme
 
    GENERATED. Built from src/*.css by tools/build.mjs; edits here are lost on
    the next build. Comments are stripped from this artefact — the reasoning
@@ -1183,6 +1183,17 @@ body {
     color-mix(in srgb, var(--kage-fg) 7%, transparent);
 
     --bases-filter-input-background: var(--kage-surface);
+}
+
+.theme-dark,
+.theme-light {
+  --bases-table-header-background: var(--kage-surface);
+
+    --bases-table-summary-background: var(--kage-surface);
+}
+
+.graph-color-group.drag-ghost {
+  background-color: var(--kage-surface);
 }
 
 .workspace-leaf-content[data-type="graph"] .view-content,

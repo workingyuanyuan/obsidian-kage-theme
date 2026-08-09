@@ -153,6 +153,38 @@ body {
   --bases-filter-input-background: var(--kage-surface);
 }
 
+/* ── 表頭必須不透明（使用者回報）──
+
+   `.bases-thead` 是 `position: sticky`：捲動時它停在原地，下面的列從它
+   底下經過。app.css 給它 `background: var(--bases-table-header-background)`，
+   而那個變數衍生自 --background-primary —— 被背景層設成 transparent 了。
+   於是表頭文字與捲過去的資料列疊在一起，兩層都讀不了。
+
+   這與右鍵選單、淺色設定面板、搜尋建議清單是同一個 bug 的第五次，只是
+   這次的載體不是浮層而是 sticky 元素。lint-float.mjs 因此擴充了兩件事：
+   認得 `position: sticky`，以及跟著變數多解析一層（先前只認得那四個
+   背景變數的名字，`--bases-table-header-background` 這種間接指過去的
+   看不出來）。
+
+   顏色用表面色，與選單、modal、側欄同一個值 —— §5.4 說表頭是「有明確
+   邊界的內容表面」，不是背景層的一部分。
+
+   宣告在 .theme-* 而非 body：Obsidian 自己把它宣告在 .theme-dark（0,1,0），
+   寫在 body（0,0,1）的覆寫打不過。 */
+.theme-dark,
+.theme-light {
+  --bases-table-header-background: var(--kage-surface);
+
+  /* 表尾（統計列）與表頭同理：它固定在表格下緣，資料列從它底下經過。 */
+  --bases-table-summary-background: var(--kage-surface);
+}
+
+/* 拖曳關聯圖顏色分組時跟著游標走的那個影子。它浮在整個設定面板之上，
+   而 --background-primary-alt 是透明的 —— 拖起來會看到兩層字疊著跑。 */
+.graph-color-group.drag-ghost {
+  background-color: var(--kage-surface);
+}
+
 
 /* ── 三種檢視共用：容器不自帶不透明底 ──
 
