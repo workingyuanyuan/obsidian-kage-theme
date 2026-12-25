@@ -708,9 +708,6 @@ button[aria-disabled="true"] {
 /* 40-chrome.css */
 
 .theme-dark {
-  --bg-sidebar: var(--kage-surface);
-  --sidebar-bg: var(--kage-surface);
-
     --tab-container-background: transparent;
   --tab-background-active: transparent;
   --tab-outline-color: transparent;

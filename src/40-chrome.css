@@ -49,9 +49,6 @@
 
 /* ═══ 改變數源頭（優先覆寫 Obsidian 內建變數）═══ */
 .theme-dark {
-  --bg-sidebar: var(--kage-surface);
-  --sidebar-bg: var(--kage-surface);
-
   /* 分頁列：保持透明背景，防止侵蝕 .mod-root 4% luma 預算 */
   --tab-container-background: transparent;
   --tab-background-active: transparent;
