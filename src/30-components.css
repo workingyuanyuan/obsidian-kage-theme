@@ -130,14 +130,8 @@ body {
   --link-unresolved-decoration-style: dashed;
   --link-unresolved-decoration-color: var(--kage-fg-muted);
 
-  /* ── 強調色（決策 8：忽略使用者的色相環設定）──
-     這四行有三行**在深色模式下是無效的**，真正生效的複本在本區塊下方的
-     .theme-dark 裡。留著是因為淺色模式（Phase 8）還會用到，而且拿掉會讓
-     「這裡為什麼沒有 --text-accent」變成一個沒有答案的問題。 */
-  --text-accent: var(--kage-text-accent);
+  /* ── 強調色（決策 8：忽略使用者的色相環設定）── */
   --text-accent-hover: var(--kage-text-accent-hover);
-  --interactive-accent: var(--kage-accent-primary);
-  --interactive-accent-hover: var(--kage-accent-hover);
   --background-modifier-border: var(--kage-border);
   --background-modifier-border-hover: var(--kage-border-accent);
   --background-modifier-border-focus: var(--kage-focus-ring);

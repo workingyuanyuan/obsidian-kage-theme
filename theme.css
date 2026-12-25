@@ -337,10 +337,7 @@ body {
   --link-unresolved-decoration-style: dashed;
   --link-unresolved-decoration-color: var(--kage-fg-muted);
 
-    --text-accent: var(--kage-text-accent);
-  --text-accent-hover: var(--kage-text-accent-hover);
-  --interactive-accent: var(--kage-accent-primary);
-  --interactive-accent-hover: var(--kage-accent-hover);
+    --text-accent-hover: var(--kage-text-accent-hover);
   --background-modifier-border: var(--kage-border);
   --background-modifier-border-hover: var(--kage-border-accent);
   --background-modifier-border-focus: var(--kage-focus-ring);
