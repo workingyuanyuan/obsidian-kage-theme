@@ -1376,8 +1376,3 @@ body.kage-tier-b {
   --kage-leak-base-a: 15%;
   --kage-leak-base-b: 12%;
 }
-
-body.kage-tier-c {
-  --kage-leak-base-a: 10%;
-  --kage-leak-base-b: 8%;
-}
