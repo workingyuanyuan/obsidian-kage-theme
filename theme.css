@@ -149,7 +149,8 @@ body {
 }
 
 
-.theme-dark .app-container::before {
+.theme-dark .app-container::before,
+.theme-light .app-container::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -188,7 +189,8 @@ body {
 
 
 
-.theme-dark .app-container::after {
+.theme-dark .app-container::after,
+.theme-light .app-container::after {
   content: "";
   position: fixed;
   inset: 0;
@@ -1317,7 +1319,7 @@ body .mod-root .workspace-leaf-content:where(
     --kage-hairline:      rgb(124 65 32 / 11%);
   --kage-tint-hover:    rgb(124 65 32 / 4%);
 
-    --kage-stain-rgb: 216 200 170;
+    --kage-leak-rgb: 216 200 170;
 }
 
 .theme-light {
@@ -1343,31 +1345,11 @@ body .mod-root .workspace-leaf-content:where(
 }
 
 .theme-light .app-container::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
   background-color: var(--kage-paper-light);
-  background-image:
-    radial-gradient(ellipse var(--kage-leak-r-a) 90% at 104% 50%,
-                    rgb(var(--kage-stain-rgb) / var(--kage-leak-a)) 0%,
-                    rgb(var(--kage-stain-rgb) / 0%) 100%),
-    radial-gradient(ellipse var(--kage-leak-r-b) 70% at -6% 88%,
-                    rgb(var(--kage-stain-rgb) / var(--kage-leak-b)) 0%,
-                    rgb(var(--kage-stain-rgb) / 0%) 100%);
   background-blend-mode: multiply;
 }
 
 .theme-light .app-container::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: var(--kage-grain-opacity);
-  background-image: var(--kage-grain-url);
-  background-size: var(--kage-grain-size) var(--kage-grain-size);
   mix-blend-mode: multiply;
 }
 

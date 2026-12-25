@@ -96,7 +96,8 @@ body {
    它 inset:0 且不建立會擋住 fixed 的堆疊脈絡。
    核心錨在畫面之外（104% / -6%），畫面內只看得到衰減尾端 ——
    中央最暗、邊緣最亮，與相機暗角相反。 */
-.theme-dark .app-container::before {
+.theme-dark .app-container::before,
+.theme-light .app-container::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -192,7 +193,8 @@ body {
    第 3 層（中央沉暗）不需要 —— 純色底的中央之所以最暗，
    是因為漏光只存在於邊緣。
    顆粒為靜態材質，不得加入閃爍、位移或任何動畫。 */
-.theme-dark .app-container::after {
+.theme-dark .app-container::after,
+.theme-light .app-container::after {
   content: "";
   position: fixed;
   inset: 0;
