@@ -228,7 +228,7 @@ export function makeCli(obsidian = resolveObsidian()) {
   const setLeafCount = (n, waitMs = 900) => {
     const before = paneCount();
 
-    if (n === before) return { changed: false, restore: () => {} };
+    if (n === before) return { restore: () => {} };
     if (n < before) {
       throw new Error(
         `setLeafCount(${n}) 不支援縮減：目前有 ${before} 個窗格。` +
@@ -259,8 +259,6 @@ export function makeCli(obsidian = resolveObsidian()) {
     }
 
     return {
-      changed: true,
-      actual: after,
       restore: () => {
         try {
           evalJSON('(()=>{const a=window.__kageSplitLeaves||[];' +
