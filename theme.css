@@ -749,19 +749,6 @@ button[aria-disabled="true"] {
   isolation: isolate;
 }
 
-.workspace-split.mod-left-split::after,
-.workspace-split.mod-right-split::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: var(--kage-grain-opacity);
-  background-image: var(--kage-grain-url);
-  background-size: var(--kage-grain-size) var(--kage-grain-size);
-  mix-blend-mode: normal;
-}
-
 .workspace-split.mod-left-split {
   border-right: 1px solid var(--kage-hairline);
 }
@@ -925,19 +912,6 @@ button[aria-disabled="true"] {
   overflow: hidden;
 }
 
-.prompt::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-
-  opacity: var(--kage-grain-opacity);
-  background-image: var(--kage-grain-url);
-  background-size: var(--kage-grain-size) var(--kage-grain-size);
-  mix-blend-mode: normal;
-}
-
 .prompt-input {
   background-color: transparent;
   color: var(--kage-fg);
@@ -956,9 +930,18 @@ button[aria-disabled="true"] {
   isolation: isolate;
 }
 
+.workspace-split.mod-left-split::after,
+.workspace-split.mod-right-split::after,
+.prompt::after,
 .menu::after,
 .popover::after,
-.suggestion-container::after {
+.suggestion-container::after,
+.cm-tooltip.cm-tooltip-autocomplete::after,
+.canvas-menu::after,
+.canvas-submenu::after,
+.theme-dark .canvas-card-menu::after,
+.graph-controls.is-close::after,
+.modal::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -1039,22 +1022,6 @@ button[aria-disabled="true"] {
   isolation: isolate;
 }
 
-.cm-tooltip.cm-tooltip-autocomplete::after,
-.canvas-menu::after,
-.canvas-submenu::after,
-.theme-dark .canvas-card-menu::after,
-.graph-controls.is-close::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: var(--kage-grain-opacity);
-  background-image: var(--kage-grain-url);
-  background-size: var(--kage-grain-size) var(--kage-grain-size);
-  mix-blend-mode: normal;
-}
-
 .file-embed.mod-generic:hover,
 .file-embed.mod-empty:hover {
   background-color: var(--kage-tint-hover);
@@ -1073,18 +1040,6 @@ button[aria-disabled="true"] {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-}
-
-.modal::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: var(--kage-grain-opacity);
-  background-image: var(--kage-grain-url);
-  background-size: var(--kage-grain-size) var(--kage-grain-size);
-  mix-blend-mode: normal;
 }
 
 .setting-item {

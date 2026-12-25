@@ -134,19 +134,6 @@
   isolation: isolate;
 }
 
-.workspace-split.mod-left-split::after,
-.workspace-split.mod-right-split::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: var(--kage-grain-opacity);
-  background-image: var(--kage-grain-url);
-  background-size: var(--kage-grain-size) var(--kage-grain-size);
-  mix-blend-mode: normal;
-}
-
 
 .workspace-split.mod-left-split {
   border-right: 1px solid var(--kage-hairline);
@@ -340,19 +327,6 @@
   overflow: hidden;
 }
 
-.prompt::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-
-  opacity: var(--kage-grain-opacity);
-  background-image: var(--kage-grain-url);
-  background-size: var(--kage-grain-size) var(--kage-grain-size);
-  mix-blend-mode: normal;
-}
-
 .prompt-input {
   background-color: transparent;
   color: var(--kage-fg);
@@ -408,9 +382,19 @@
   isolation: isolate;
 }
 
+/* 所有非全幅容器共用的顆粒層。 */
+.workspace-split.mod-left-split::after,
+.workspace-split.mod-right-split::after,
+.prompt::after,
 .menu::after,
 .popover::after,
-.suggestion-container::after {
+.suggestion-container::after,
+.cm-tooltip.cm-tooltip-autocomplete::after,
+.canvas-menu::after,
+.canvas-submenu::after,
+.theme-dark .canvas-card-menu::after,
+.graph-controls.is-close::after,
+.modal::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -558,22 +542,6 @@
   isolation: isolate;
 }
 
-.cm-tooltip.cm-tooltip-autocomplete::after,
-.canvas-menu::after,
-.canvas-submenu::after,
-.theme-dark .canvas-card-menu::after,
-.graph-controls.is-close::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: var(--kage-grain-opacity);
-  background-image: var(--kage-grain-url);
-  background-size: var(--kage-grain-size) var(--kage-grain-size);
-  mix-blend-mode: normal;
-}
-
 /* 嵌入區塊的 hover 回饋。app.css 把它綁在 --background-secondary 上，
    那個變數是透明的 —— 於是滑過去完全沒有反應。這不是文字互疊那類問題
    （區塊在筆記內，透明只會露出筆記背景），但「互動狀態不可見」同樣是缺陷。
@@ -600,18 +568,6 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-}
-
-.modal::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: var(--kage-grain-opacity);
-  background-image: var(--kage-grain-url);
-  background-size: var(--kage-grain-size) var(--kage-grain-size);
-  mix-blend-mode: normal;
 }
 
 
