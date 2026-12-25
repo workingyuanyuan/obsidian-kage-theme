@@ -107,7 +107,7 @@ if (!vault) {
   process.exit(1);
 }
 
-const { cli, cdp, evalJSON, keepFramesAlive, ensureMarkdownLeaf, paneCount,
+const { cli, cdp, capture, evalJSON, keepFramesAlive, ensureMarkdownLeaf, paneCount,
         setLeafCount, scrollTo, openViewType } = makeCli();
 
 
@@ -136,15 +136,6 @@ function removeProbe() {
 }
 
 // ── 截圖與裁切 ──
-//
-// 截圖前必須先開 keepFramesAlive()：畫面靜止時 captureScreenshot 會
-// 永遠等一個不會來的畫格。完整成因與試錯記錄在 lib/obs.mjs。
-function capture() {
-  const out = cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-  const m = out.match(/"data"\s*:\s*"([A-Za-z0-9+/=\\\s]+)"/);
-  if (!m) throw new Error(`captureScreenshot 沒有回傳 data：${out.slice(0, 200)}`);
-  return Buffer.from(m[1].replace(/\s/g, ''), 'base64');
-}
 
 /** 裁到指定矩形，重新編碼成 RGB PNG 交給 measure()。 */
 function cropPNG(buf, x0, y0, w, h) {
