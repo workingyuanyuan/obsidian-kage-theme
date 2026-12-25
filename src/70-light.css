@@ -170,15 +170,6 @@
   mix-blend-mode: multiply;
 }
 
-/* ── 強調色：被 .theme-light 遮蔽的那三個 ──
-   成因與 30-components.css 的 .theme-dark 區塊完全相同：app.css 對
-   .theme-light 也宣告了同一組變數，特異性贏過主題寫在 body 的覆寫。 */
-.theme-light {
-  --text-accent: var(--kage-text-accent);
-  --interactive-accent: var(--kage-accent-primary);
-  --interactive-accent-hover: var(--kage-accent-hover);
-}
-
 /* ── 文字階層 ──
    §2.3「淺色表面：主標題用 text-on-light，內文用 text-muted-on-light」。
    兩階都在：主墨照抄 #29241e，次要墨壓暗一階（見上方 --kage-fg-muted，

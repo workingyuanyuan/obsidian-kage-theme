@@ -204,7 +204,9 @@ body {
    宣告的 56 個變數」，交集恰好是下面這三個，沒有其他。
    （tmp 的探勘腳本已刪；重驗方式是把兩份清單取交集。） */
 
-.theme-dark {
+/* app.css 對 .theme-light 也宣告了同一組變數，所以兩式都要寫。 */
+.theme-dark,
+.theme-light {
   --text-accent: var(--kage-text-accent);
   --interactive-accent: var(--kage-accent-primary);
   --interactive-accent-hover: var(--kage-accent-hover);

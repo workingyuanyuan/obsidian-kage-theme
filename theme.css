@@ -365,7 +365,8 @@ body {
   --checkbox-marker-color: var(--kage-text-on-accent);
 }
 
-.theme-dark {
+.theme-dark,
+.theme-light {
   --text-accent: var(--kage-text-accent);
   --interactive-accent: var(--kage-accent-primary);
   --interactive-accent-hover: var(--kage-accent-hover);
@@ -1445,12 +1446,6 @@ body .mod-root .workspace-leaf-content:where(
   background-image: var(--kage-grain-url);
   background-size: var(--kage-grain-size) var(--kage-grain-size);
   mix-blend-mode: multiply;
-}
-
-.theme-light {
-  --text-accent: var(--kage-text-accent);
-  --interactive-accent: var(--kage-accent-primary);
-  --interactive-accent-hover: var(--kage-accent-hover);
 }
 
 .theme-light {
