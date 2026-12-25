@@ -150,6 +150,14 @@ export function makeCli(obsidian = resolveObsidian()) {
     return cli(...argv);
   };
 
+  /** 截圖成 PNG buffer。先開 keepFramesAlive()，理由見上。 */
+  const capture = () => {
+    const out = cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    const m = out.match(/"data"\s*:\s*"([A-Za-z0-9+/=\\\s]+)"/);
+    if (!m) throw new Error(`captureScreenshot 沒有回傳 data：${out.slice(0, 200)}`);
+    return Buffer.from(m[1].replace(/\s/g, ''), 'base64');
+  };
+
   /**
    * 確保主文區有一個開著 markdown 的窗格，量測用。
    *
@@ -334,7 +342,7 @@ export function makeCli(obsidian = resolveObsidian()) {
     return r;
   };
 
-  return { cli, evalRaw, evalJSON, runScript, cdp, keepFramesAlive,
+  return { cli, evalRaw, evalJSON, runScript, cdp, capture, keepFramesAlive,
            ensureMarkdownLeaf, paneCount, setLeafCount, scrollTo, openViewType };
 
 }

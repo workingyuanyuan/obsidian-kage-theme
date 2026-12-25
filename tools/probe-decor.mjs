@@ -71,7 +71,7 @@ const args = process.argv.slice(2);
 const runNeg = args.includes('--neg');
 const keepShot = args.includes('--keep-shot');
 
-const { evalJSON, runScript, cdp, openViewType, keepFramesAlive } = makeCli();
+const { evalJSON, runScript, cdp, capture, openViewType, keepFramesAlive } = makeCli();
 
 // 截圖會等一個畫格，而畫面靜止時那個畫格永遠不會來 —— 完整成因與
 // 試錯記錄在 lib/obs.mjs 的 keepFramesAlive()。這一支尤其容易踩到：
@@ -232,14 +232,6 @@ function geometry() {
 // ══════════════════════════════════════════════════════════════
 // 像素工具
 // ══════════════════════════════════════════════════════════════
-
-// 截圖前必須先開 keepFramesAlive()，見 lib/obs.mjs。
-function capture() {
-  const out = cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-  const m = out.match(/"data"\s*:\s*"([A-Za-z0-9+/=\\\s]+)"/);
-  if (!m) throw new Error(`captureScreenshot 沒有回傳 data：${out.slice(0, 200)}`);
-  return Buffer.from(m[1].replace(/\s/g, ''), 'base64');
-}
 
 /** 作用中窗格的矩形與視窗尺寸（CSS px）。 */
 function activeRect() {
