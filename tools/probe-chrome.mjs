@@ -692,7 +692,6 @@ try {
       console.log(`${pad(f.label, 18)}—                                           ⚠ 未能開啟，未驗證`);
       continue;
     }
-    // 注意：按 Prompt 指示，此項列為警告而非違規
     const state = f.ok ? '✓ 合格' : '⚠ 警告(使用襯線字型)';
     console.log(`${pad(f.label, 18)}${pad('"' + f.firstFont + '"', 42)}${state}`);
   }
