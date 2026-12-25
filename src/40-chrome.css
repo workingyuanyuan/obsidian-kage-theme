@@ -359,8 +359,6 @@
   border: none;
   border-bottom: 1px solid var(--kage-border);
   font-family: var(--kage-sans);
-  position: relative;
-  z-index: 1;
 }
 
 /* ═══ 浮動表面（.menu / .popover / .tooltip / .suggestion-container）═══
@@ -437,8 +435,6 @@
   color: var(--kage-fg-muted);
   font-family: var(--kage-sans);
   border-radius: 1px;
-  position: relative;
-  z-index: 1;
   transition: color 150ms cubic-bezier(0.2, 0, 0, 1),
               background-color 150ms cubic-bezier(0.2, 0, 0, 1);
 }
