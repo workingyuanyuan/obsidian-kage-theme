@@ -200,8 +200,6 @@ function readDecor() {
         shape: arcBg === "none" ? null
              : /radial-gradient/.test(arcBg) ? "arc"
              : /linear-gradient/.test(arcBg) ? "line" : "?",
-        arcBg:  arcBg.slice(0, 160),
-        dustBg: dustBg.slice(0, 90),
       },
       targets: { viewContent: !!vc },
     });
