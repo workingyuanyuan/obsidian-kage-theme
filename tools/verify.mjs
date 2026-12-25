@@ -78,11 +78,6 @@ const sweep = args.includes('--sweep');
 const light = args.includes('--light');
 const M = light ? measurePaper : measure;
 const E = light ? evaluatePaper : evaluate;
-// 診斷用覆寫：暫時改 body 的行內變數再量，用來比較候選值而不必 rebuild。
-// 走行內樣式所以量完 removeProperty 即復原，不碰 theme.css。
-const grainSize = arg('grain', null);
-const grainOpacity = arg('opacity', null);
-
 
 // Phase 2 關卡矩陣。視窗尺寸出自 PLAN.md §3.4 的實測表。
 const VIEWPORTS = [
@@ -184,20 +179,6 @@ function runCell({ width, height, dpr, quiet = false }) {
     { width, height, deviceScaleFactor: dpr, mobile: false });
   // 換尺寸後要等 reflow，否則量到的是舊版面。
   sleep(quiet ? 900 : 1200);
-
-  // 診斷覆寫必須在改視窗尺寸「之後」重設：@media (resolution) 會在 DPR
-  // 變動時重新套用 --kage-grain-size，把行內值蓋回去。
-  if (grainSize || grainOpacity) {
-    const r = evalJSON(
-      '(()=>{const s=document.body.style;' +
-      (grainSize ? `s.setProperty("--kage-grain-size",${JSON.stringify(grainSize)});` : '') +
-      (grainOpacity ? `s.setProperty("--kage-grain-opacity",${JSON.stringify(grainOpacity)});` : '') +
-      'const a=getComputedStyle(document.querySelector(".app-container"),"::after");' +
-      'return JSON.stringify({size:a.backgroundSize,op:a.opacity});})()'
-    );
-    if (!quiet) console.log(`覆寫       background-size ${r.size} · opacity ${r.op}`);
-    sleep(250);
-  }
 
 
   const geom = evalJSON(
@@ -785,14 +766,6 @@ try {
 } finally {
   removeProbe();
   cdp('Emulation.clearDeviceMetricsOverride');
-  // 診斷覆寫走行內樣式，不還原會一直留在使用者的 Obsidian 上。
-  if (grainSize || grainOpacity) {
-    try {
-      evalJSON('(()=>{const s=document.body.style;' +
-        's.removeProperty("--kage-grain-size");s.removeProperty("--kage-grain-opacity");' +
-        'return JSON.stringify({ok:1})})()');
-    } catch (e) { console.error(`⚠ 顆粒覆寫未還原：${e.message}`); }
-  }
   tmpLeaf.close();
   restoreTheme();
   stopFrames();
