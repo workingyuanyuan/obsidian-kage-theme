@@ -104,6 +104,10 @@ const SCAN = `
     // sRGB Luma (0-255) 計算 (material.md 不變量 6：luma = 0.299R + 0.587G + 0.114B)
     const calcLuma255 = (c) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
 
+    // 四個角圓角的最大值
+    const maxRadiusOf = (cs) => Math.max(...[cs.borderTopLeftRadius, cs.borderTopRightRadius,
+      cs.borderBottomLeftRadius, cs.borderBottomRightRadius].map((v) => parseFloat(v) || 0));
+
     // ── 階段 1：開啟命令面板與 Setting Modal ──
     let openedCmd = false;
     let openedSetting = false;
@@ -198,12 +202,7 @@ const SCAN = `
       const bg = parse(cs.backgroundColor);
       const alpha = bg ? bg.a : 0;
 
-      const parseRadius = (v) => parseFloat(v) || 0;
-      const rTL = parseRadius(cs.borderTopLeftRadius);
-      const rTR = parseRadius(cs.borderTopRightRadius);
-      const rBL = parseRadius(cs.borderBottomLeftRadius);
-      const rBR = parseRadius(cs.borderBottomRightRadius);
-      const maxRadius = Math.max(rTL, rTR, rBL, rBR);
+      const maxRadius = maxRadiusOf(cs);
       const radiusOk = maxRadius <= 2;
 
       const rect = el.getBoundingClientRect();
@@ -427,12 +426,7 @@ const SCAN = `
       if (!el) return { label, sel, found: false };
 
       const cs = getComputedStyle(el);
-      const parseRadius = (v) => parseFloat(v) || 0;
-      const rTL = parseRadius(cs.borderTopLeftRadius);
-      const rTR = parseRadius(cs.borderTopRightRadius);
-      const rBL = parseRadius(cs.borderBottomLeftRadius);
-      const rBR = parseRadius(cs.borderBottomRightRadius);
-      const maxR = Math.max(rTL, rTR, rBL, rBR);
+      const maxR = maxRadiusOf(cs);
       const ok = maxR <= 2;
 
       return {
