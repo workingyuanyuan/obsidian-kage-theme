@@ -1,6 +1,4 @@
 // 逐字移植自 kage-visual-kit tools/lib/png.mjs。未作修改。
-// 依 PLAN.md 所載，kit 為 MIT 授權。kit 本身未附 LICENSE 檔，
-// 故無可轉載的著作權人聲明 —— Phase 9 補 LICENSE 時需先向 kit 取得該行。
 
 //
 // 最小 PNG 編解碼器。只用 Node 內建 zlib，不引依賴。
