@@ -44,7 +44,7 @@ const shotW = Math.max(1920, Math.round(OUT_W * 1.6));
 const shotH = Math.round(shotW * OUT_H / OUT_W);
 const outPath = join(ROOT, arg('out', light ? 'screenshot-light.png' : 'screenshot.png'));
 
-const { evalJSON, cdp, keepFramesAlive, ensureMarkdownLeaf } = makeCli();
+const { evalJSON, cdp, capture, keepFramesAlive, ensureMarkdownLeaf } = makeCli();
 
 /** 面積平均縮圖。src 為 decodePNG 的結果，輸出 RGB8 buffer。 */
 function boxResize(img, dw, dh) {
@@ -200,10 +200,7 @@ try {
     { width: shotW, height: shotH, deviceScaleFactor: 1, mobile: false });
   sleep(1600);
 
-  const out = cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-  const m = out.match(/"data"\s*:\s*"([A-Za-z0-9+/=\\\s]+)"/);
-  if (!m) throw new Error('captureScreenshot 沒有回傳 data');
-  const img = decodePNG(Buffer.from(m[1].replace(/\s/g, ''), 'base64'));
+  const img = decodePNG(capture());
 
   if (img.width !== shotW || img.height !== shotH) {
     console.error(`⚠ 截圖 ${img.width}×${img.height}，預期 ${shotW}×${shotH} —— ` +
