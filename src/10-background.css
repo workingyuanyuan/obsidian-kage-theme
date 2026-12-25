@@ -63,7 +63,7 @@ body {
 /* ── 第 1 層：繪製基色 ──
    純黑是唯一該被繪製的深色。--kage-bg-global (#0d0d0d) 是疊完顆粒後
    的目標值，拿它當底色會讓成品明度約為目標的 1.5 倍。
-   基色只畫在 body 這一處；其餘容器全部透明，讓漏光與顆粒透上來。
+   基色只畫在 .app-container::before 這一處；其餘容器全部透明，讓漏光與顆粒透上來。
 
    把這兩個變數設成純黑而非 transparent 是實測踩過的坑：Obsidian 的
    .workspace-leaf 與 .view-content 會鋪滿整個窗格，塗上不透明黑就把
@@ -89,10 +89,6 @@ body {
 .theme-dark .cm-editor,
 .theme-dark .cm-scroller {
   background-color: transparent;
-}
-
-.theme-dark body {
-  background-color: var(--kage-bg-base);
 }
 
 /* ── 第 2 層：暖色漏光 ──

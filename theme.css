@@ -148,10 +148,6 @@ body {
   background-color: transparent;
 }
 
-.theme-dark body {
-  background-color: var(--kage-bg-base);
-}
-
 
 .theme-dark .app-container::before {
   content: "";
