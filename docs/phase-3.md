@@ -4,7 +4,7 @@
 關卡條件「行寬 45–75 拉丁字元跨字級成立」達成，7 個字級 × 8 個字族全過。
 「中英雙層標示」（§1.6）經實作與實測後**由使用者裁決不移植**，理由見下文。
 
-- 產出：`tools/probe-type.mjs`（修好呼叫端）、`tools/probe-dual.mjs`、本文件
+- 產出：`tools/probe-type.mjs`（修好呼叫端）、本文件
 - 環境：Obsidian on Windows 11 · 使用者字級 18px · 語系 zh-TW
 
 ---
@@ -87,7 +87,7 @@ Grain」這串字 —— 那是**內容**，需要知道譯名。考慮並否決
 ```
 
 這個做法的前提是「inline HTML 的 class 會不會被 Obsidian 吃掉」，
-用 `tools/probe-dual.mjs` 實測（非推測）：class 完整保留，
+用一次性探針實測（非推測）：class 完整保留，
 編輯模式（live preview）下 Obsidian 把它包成
 `<span class="cm-html-embed">` 而 class 留在裡面。
 
