@@ -189,11 +189,8 @@ html:not(:lang(zh)):not(:lang(ja)):not(:lang(ko)) body {
   font-variant-numeric: tabular-nums;
 }
 
-/* 拉丁大寫結構標籤用 .28em 字距，形成印刷編目的節奏（§1.4）。
-   只給 metadata 的鍵名與側欄標頭這類真正的「標籤」，不擴及會換行的
-   長文字 —— .28em 套在長句上會破壞可讀性。 */
+/* 結構標籤的字距 0.05em，不擴及會換行的長文字（§1.4）。 */
 .metadata-property-key,
-.nav-header .nav-buttons-container,
 .workspace-tab-header-inner-title {
   letter-spacing: 0.05em;
 }

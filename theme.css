@@ -287,7 +287,6 @@ html:not(:lang(zh)):not(:lang(ja)):not(:lang(ko)) body {
 }
 
 .metadata-property-key,
-.nav-header .nav-buttons-container,
 .workspace-tab-header-inner-title {
   letter-spacing: 0.05em;
 }
