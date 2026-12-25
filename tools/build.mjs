@@ -53,32 +53,13 @@ body { --kage-grain-url: ${grainURI}; }
  * 上架檢查因此報「檔案比建議值大」。註解留在 src/，產物不帶。
  *
  * 不用單純的 /\/\*.*?\*\//g：那會把字串內容裡的 "/*" 當成註解開頭。
- * 這裡逐字元掃，遇到引號就整段跳過。（顆粒的 base64 不含 `*`，
+ * 所以字串與註解用同一條 regex 比對，遇到引號就整段跳過。（顆粒的 base64 不含 `*`，
  * 所以它本身不會被誤判，但 content: "…" 之類的宣告將來可能會。）
  */
 function stripComments(src) {
-  let out = '', i = 0;
-  while (i < src.length) {
-    const c = src[i];
-    if (c === '"' || c === "'") {
-      const q = c; out += c; i++;
-      while (i < src.length && src[i] !== q) {
-        if (src[i] === '\\') { out += src[i]; i++; }
-        out += src[i]; i++;
-      }
-      out += src[i] ?? ''; i++;
-      continue;
-    }
-    if (c === '/' && src[i + 1] === '*') {
-      const end = src.indexOf('*/', i + 2);
-      i = end === -1 ? src.length : end + 2;
-      // 註解整段消失時，把它獨佔的那些空行也一起收掉
-      while (/[ \t]/.test(src[i] ?? '')) i++;
-      if (src[i] === '\n') i++;
-      continue;
-    }
-    out += c; i++;
-  }
+  // 字串或註解，誰先出現就先吃掉誰；字串原樣留下，註解連同行尾空白與換行去掉。
+  const out = src.replace(
+    /("(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*')|\/\*[^]*?\*\/[ \t]*\n?/g, (_, str) => str ?? '');
   // 連續空行壓成一行，行尾空白去掉
   return out.replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n');
 }
