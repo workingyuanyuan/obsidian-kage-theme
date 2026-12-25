@@ -514,8 +514,9 @@ Phase 5 已登記。Phase 5 當時 exit 0，依它自己記下的第三個前提
 
 9 個項目全過，反向（CSS 裡打不開的 class）乾淨。
 另外自動證明了一件本來只能人工確認的事：`class-select` 的預設值
-`kage-tier-c` **有自己的 class**，工具逐項比對 `body` 與 `body.kage-tier-c`
+`kage-tier-c` 當時**有自己的 class**，工具逐項比對 `body` 與 `body.kage-tier-c`
 的自訂屬性宣告，2 個屬性逐字相同 —— 沒裝外掛與選預設值兩種狀態等價。
+那條重複的規則後來已移除，預設值就是沒有 class 的狀態。
 
 ### 全場景驗收抓到的三個缺陷（詳見 docs/phase-9.md 第四之二節）
 
