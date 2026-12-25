@@ -213,15 +213,3 @@ html:not(:lang(zh)):not(:lang(ja)):not(:lang(ko)) body {
 .cm-strong {
   font-weight: var(--bold-weight);
 }
-
-/* ─── 中英雙層標示（design.md §1.6）—— 本主題不實作 ───
-
-   §1.6 的「中文主標 + 英文副標」是 kit 的**網頁**語彙：那邊的標題是作者
-   手寫的 HTML，副標的譯名就寫在原始碼裡。Obsidian 的標題來自使用者的
-   markdown（`## 材質與顆粒`），純 CSS 變不出「Material & Grain」——
-   譯名是內容，不是樣式。
-
-   曾實作過一版 `.kage-en`（提供 class，讓使用者自己在標題裡手寫 span），
-   量測全部達標。但那要求每個想要副標的人手寫 HTML，等於把 kit 的網頁
-   寫法原封搬進筆記。**使用者裁決：媒介不同，此條不移植。**
-   完整量測數據與否決過的替代路徑記在 docs/phase-3.md。 */
