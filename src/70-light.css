@@ -156,8 +156,7 @@
 
    mix-blend-mode 而非 background-blend-mode：顆粒與泛黃在不同元素上，
    跨元素只能用 mix-blend-mode。它遇到任何建立堆疊脈絡的祖先就會失效
-   且不報錯 —— tools/probe-light.mjs 會直接量合成後的像素，
-   失效時第 4 條的 SD 會掉到 0.x，藏不住。 */
+   且不報錯。 */
 .theme-light .app-container::after {
   content: "";
   position: fixed;
