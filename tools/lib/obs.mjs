@@ -342,8 +342,21 @@ export function makeCli(obsidian = resolveObsidian()) {
     return r;
   };
 
+  /** 把作用中窗格還給 markdown。不還原的話 probe-type 會量到欄寬 0px。 */
+  const restoreActiveLeaf = () => {
+    try {
+      evalJSON(
+        "JSON.stringify((()=>{const r=document.querySelector('.mod-root');" +
+        "const ls=app.workspace.getLeavesOfType('markdown').filter(l=>r&&r.contains(l.containerEl));" +
+        "if(ls.length)app.workspace.setActiveLeaf(ls[0],{focus:true});" +
+        "return{restored:ls.length>0};})())");
+      sleep(400);
+    } catch (e) { console.error(`⚠ 作用中窗格未還原：${e.message}`); }
+  };
+
   return { cli, evalRaw, evalJSON, runScript, cdp, capture, keepFramesAlive,
-           ensureMarkdownLeaf, paneCount, setLeafCount, scrollTo, openViewType };
+           ensureMarkdownLeaf, paneCount, setLeafCount, scrollTo, openViewType,
+           restoreActiveLeaf };
 
 }
 
