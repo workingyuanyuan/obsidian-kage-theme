@@ -79,9 +79,7 @@ body {
 
   /* 未解析節點：連了但檔案還不存在。應該最不顯眼。
      用 --kage-dust（#424242，中性無彩）—— 彩度 0 直接滿足判準 ②，
-     而且「塵點」正是「還不是實體」的語彙。
-     Obsidian 預設是 #8a7d6d，那個值在本主題裡是 30-components.css 寫死的
-     --text-faint，**不是 token**（探針會抓到它），且對比只有 3.83:1。 */
+     而且「塵點」正是「還不是實體」的語彙。 */
   --graph-node-unresolved: var(--kage-dust);
 
   /* 作用中／聚焦節點。§5.2：「高亮橘色 #DB6F39：Hover、Focus 外框、
