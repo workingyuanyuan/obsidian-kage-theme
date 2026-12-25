@@ -24,7 +24,7 @@
 
 import { readFileSync, writeFileSync, copyFileSync, rmSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { makeCli } from './lib/obs.mjs';
+import { makeCli, sleep } from './lib/obs.mjs';
 
 const { runScript, evalRaw } = makeCli();
 
@@ -62,8 +62,6 @@ mkdirSync(tmpDir, { recursive: true });
 const backup = join(tmpDir, 'neg-colormix.backup.css');
 
 const isTransparent = (c) => /rgba\(0,\s*0,\s*0,\s*0\)|transparent/.test(c);
-
-const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /**
  * requestLoadTheme() 是非同步的：它排一次讀檔，函式本身立刻回來。

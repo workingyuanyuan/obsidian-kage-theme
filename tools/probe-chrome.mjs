@@ -29,6 +29,7 @@
 // 用法：node tools/probe-chrome.mjs
 
 import { makeCli } from './lib/obs.mjs';
+import { CONTRAST_LIB } from './lib/contrast.mjs';
 
 const { runScript } = makeCli();
 
@@ -37,72 +38,14 @@ const SCAN = `
   const out = (o) => require("fs").writeFileSync(__OUT__, JSON.stringify(o), "utf8");
   try {
     // ── 色彩與 DOM 輔助工具 ──
-    const cvs = document.createElement("canvas");
-    cvs.width = cvs.height = 1;
-    const cx = cvs.getContext("2d", { willReadFrequently: true });
-
-    const parse = (s) => {
-      s = String(s || "").trim();
-      if (!s || s === "none" || s === "transparent") return { r:0, g:0, b:0, a:0 };
-      const draw = (under) => {
-        cx.globalCompositeOperation = "copy";
-        cx.fillStyle = under;
-        cx.fillRect(0, 0, 1, 1);
-        cx.globalCompositeOperation = "source-over";
-        cx.fillStyle = "#010203";
-        cx.fillStyle = s;
-        if (cx.fillStyle === "#010203") return null;
-        cx.fillRect(0, 0, 1, 1);
-        return cx.getImageData(0, 0, 1, 1).data;
-      };
-      const b = draw("#000"), w = draw("#fff");
-      if (!b || !w) return null;
-      const a = 1 - (w[0] - b[0]) / 255;
-      if (a <= 0.002) return { r:0, g:0, b:0, a:0 };
-      return { r: b[0]/a, g: b[1]/a, b: b[2]/a, a: +a.toFixed(4) };
-    };
-
-    const over = (src, dst) => ({
-      r: src.r * src.a + dst.r * (1 - src.a),
-      g: src.g * src.a + dst.g * (1 - src.a),
-      b: src.b * src.a + dst.b * (1 - src.a),
-      a: 1,
-    });
-
-    // 合成鏈的底色必須跟著介質換。拿 #0d0d0d 去接紙張模式的深色墨，
-    // 量出來是 1.26:1 而畫面上是深墨寫在米白紙上 —— 那不是低對比，是量錯底。
-    // 兩個值都取疊完顆粒後的合成值（推導見 spec/light.md §2）。
-    const BASE = document.body.classList.contains("theme-light")
-      ? { r:228, g:220, b:207, a:1 }    // #f0e8da 疊 multiply 顆粒
-      : { r:13,  g:13,  b:13,  a:1 };   // #000000 疊 normal 顆粒
-    const effBg = (el) => {
-      const stack = [];
-      let n = el;
-      while (n && n !== document.documentElement) {
-        const c = parse(getComputedStyle(n).backgroundColor);
-        if (c && c.a > 0) { stack.push(c); if (c.a === 1) break; }
-        n = n.parentElement;
-      }
-      let acc = BASE;
-      for (let i = stack.length - 1; i >= 0; i--) acc = over(stack[i], acc);
-      return acc;
-    };
-
-    const lum = (c) => {
-      const f = (v) => { v /= 255; return v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4); };
-      return 0.2126*f(c.r) + 0.7152*f(c.g) + 0.0722*f(c.b);
-    };
-
-    const ratio = (a, b) => {
-      const l1 = lum(a), l2 = lum(b);
-      return (Math.max(l1,l2) + 0.05) / (Math.min(l1,l2) + 0.05);
-    };
-
-    const hex = (c) => "#" + [c.r,c.g,c.b].map(v =>
-      Math.round(v).toString(16).padStart(2,"0")).join("");
+    ${CONTRAST_LIB}
 
     // sRGB Luma (0-255) 計算 (material.md 不變量 6：luma = 0.299R + 0.587G + 0.114B)
     const calcLuma255 = (c) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+
+    // 四個角圓角的最大值
+    const maxRadiusOf = (cs) => Math.max(...[cs.borderTopLeftRadius, cs.borderTopRightRadius,
+      cs.borderBottomLeftRadius, cs.borderBottomRightRadius].map((v) => parseFloat(v) || 0));
 
     // ── 階段 1：開啟命令面板與 Setting Modal ──
     let openedCmd = false;
@@ -198,12 +141,7 @@ const SCAN = `
       const bg = parse(cs.backgroundColor);
       const alpha = bg ? bg.a : 0;
 
-      const parseRadius = (v) => parseFloat(v) || 0;
-      const rTL = parseRadius(cs.borderTopLeftRadius);
-      const rTR = parseRadius(cs.borderTopRightRadius);
-      const rBL = parseRadius(cs.borderBottomLeftRadius);
-      const rBR = parseRadius(cs.borderBottomRightRadius);
-      const maxRadius = Math.max(rTL, rTR, rBL, rBR);
+      const maxRadius = maxRadiusOf(cs);
       const radiusOk = maxRadius <= 2;
 
       const rect = el.getBoundingClientRect();
@@ -427,12 +365,7 @@ const SCAN = `
       if (!el) return { label, sel, found: false };
 
       const cs = getComputedStyle(el);
-      const parseRadius = (v) => parseFloat(v) || 0;
-      const rTL = parseRadius(cs.borderTopLeftRadius);
-      const rTR = parseRadius(cs.borderTopRightRadius);
-      const rBL = parseRadius(cs.borderBottomLeftRadius);
-      const rBR = parseRadius(cs.borderBottomRightRadius);
-      const maxR = Math.max(rTL, rTR, rBL, rBR);
+      const maxR = maxRadiusOf(cs);
       const ok = maxR <= 2;
 
       return {
@@ -692,7 +625,6 @@ try {
       console.log(`${pad(f.label, 18)}—                                           ⚠ 未能開啟，未驗證`);
       continue;
     }
-    // 注意：按 Prompt 指示，此項列為警告而非違規
     const state = f.ok ? '✓ 合格' : '⚠ 警告(使用襯線字型)';
     console.log(`${pad(f.label, 18)}${pad('"' + f.firstFont + '"', 42)}${state}`);
   }

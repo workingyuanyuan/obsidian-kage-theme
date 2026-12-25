@@ -63,7 +63,7 @@ body {
 /* ── 第 1 層：繪製基色 ──
    純黑是唯一該被繪製的深色。--kage-bg-global (#0d0d0d) 是疊完顆粒後
    的目標值，拿它當底色會讓成品明度約為目標的 1.5 倍。
-   基色只畫在 body 這一處；其餘容器全部透明，讓漏光與顆粒透上來。
+   基色只畫在 .app-container::before 這一處；其餘容器全部透明，讓漏光與顆粒透上來。
 
    把這兩個變數設成純黑而非 transparent 是實測踩過的坑：Obsidian 的
    .workspace-leaf 與 .view-content 會鋪滿整個窗格，塗上不透明黑就把
@@ -91,16 +91,13 @@ body {
   background-color: transparent;
 }
 
-.theme-dark body {
-  background-color: var(--kage-bg-base);
-}
-
 /* ── 第 2 層：暖色漏光 ──
    視窗錨定（PLAN.md 決策 4）。錨在 .app-container 的 ::before，
    它 inset:0 且不建立會擋住 fixed 的堆疊脈絡。
    核心錨在畫面之外（104% / -6%），畫面內只看得到衰減尾端 ——
    中央最暗、邊緣最亮，與相機暗角相反。 */
-.theme-dark .app-container::before {
+.theme-dark .app-container::before,
+.theme-light .app-container::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -196,7 +193,8 @@ body {
    第 3 層（中央沉暗）不需要 —— 純色底的中央之所以最暗，
    是因為漏光只存在於邊緣。
    顆粒為靜態材質，不得加入閃爍、位移或任何動畫。 */
-.theme-dark .app-container::after {
+.theme-dark .app-container::after,
+.theme-light .app-container::after {
   content: "";
   position: fixed;
   inset: 0;

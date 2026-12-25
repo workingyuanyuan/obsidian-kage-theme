@@ -79,9 +79,7 @@ body {
 
   /* 未解析節點：連了但檔案還不存在。應該最不顯眼。
      用 --kage-dust（#424242，中性無彩）—— 彩度 0 直接滿足判準 ②，
-     而且「塵點」正是「還不是實體」的語彙。
-     Obsidian 預設是 #8a7d6d，那個值在本主題裡是 30-components.css 寫死的
-     --text-faint，**不是 token**（探針會抓到它），且對比只有 3.83:1。 */
+     而且「塵點」正是「還不是實體」的語彙。 */
   --graph-node-unresolved: var(--kage-dust);
 
   /* 作用中／聚焦節點。§5.2：「高亮橘色 #DB6F39：Hover、Focus 外框、
@@ -190,10 +188,7 @@ body {
    §5.2 禁止「沒有顆粒的純色面板」。只給表面色不給顆粒，畫面上會多出一條
    與周圍材質脫節的棕色帶 —— 它不透明了，但它不屬於這個畫面。
    §6.3 對「非全幅容器」的規定是**表面色加顆粒層**，兩件事，不是一件。
-
-   宣告與 40-chrome.css 的 .menu / .popover / .suggestion-container::after
-   逐字相同，刻意如此：這三處是同一種東西（有明確邊界的內容表面），
-   任何一邊改了顆粒作法，另一邊必須跟著改。
+   顆粒的 ::after 併在 40-chrome.css 的共用清單裡。
 
    顆粒層用 absolute + z-index: -1，需要 isolation 建立堆疊脈絡，
    否則負 z-index 會連元素自己的背景一起穿過去（見 40-chrome.css 的長註）。
@@ -203,20 +198,6 @@ body {
 .bases-table-footer,
 .graph-color-group.drag-ghost {
   isolation: isolate;
-}
-
-.bases-thead::after,
-.bases-table-footer::after,
-.graph-color-group.drag-ghost::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: var(--kage-grain-opacity);
-  background-image: var(--kage-grain-url);
-  background-size: var(--kage-grain-size) var(--kage-grain-size);
-  mix-blend-mode: normal;
 }
 
 

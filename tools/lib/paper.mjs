@@ -48,7 +48,7 @@ const PAPERS = [[240, 232, 218], [232, 223, 207], [216, 200, 170]];
 const luma709 = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 /** HSV 的色相與飽和度。d 為彩度（0–255）。 */
-function hsv([r, g, b]) {
+export function hsv([r, g, b]) {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
   if (d === 0) return { hue: null, sat: 0, chroma: 0 };
   let hue;
@@ -106,7 +106,7 @@ export function measurePaper(buf, opts = {}) {
   }
 
   // 色相／飽和度，以及三通道均值（相對振幅要除以它）
-  let hueOK = 0, hueBad = 0, hueSkip = 0, satOK = 0, satBad = 0, satSum = 0, satN = 0;
+  let hueOK = 0, hueBad = 0, hueSkip = 0, satSum = 0, satN = 0;
   const chMean = [0, 0, 0];
   if (channels >= 3) {
     for (let i = 0; i < n; i++) {
@@ -117,7 +117,6 @@ export function measurePaper(buf, opts = {}) {
       if (chroma < CHROMA_MIN) { hueSkip++; continue; }
       if (hue >= HUE_BAND[0] && hue <= HUE_BAND[1]) hueOK++; else hueBad++;
       satSum += sat; satN++;
-      if (sat >= SAT_BAND[0] && sat <= SAT_BAND[1]) satOK++; else satBad++;
     }
     for (let c = 0; c < 3; c++) chMean[c] /= n;
   }
@@ -137,16 +136,13 @@ export function measurePaper(buf, opts = {}) {
     paperMin: min,
     paperHueOK: hueOK, paperHueBad: hueBad, paperHueSkip: hueSkip,
     paperHueBadPct: hueOK + hueBad ? hueBad / (hueOK + hueBad) * 100 : 0,
-    paperSatOK: satOK, paperSatBad: satBad,
-    paperSatBadPct: satOK + satBad ? satBad / (satOK + satBad) * 100 : 0,
     paperSatMean: satN ? satSum / satN : 0,
     paperChMean: chMean, paperChRel: chRel, paperRelSpread: relSpread,
   };
 }
 
 /** 把量測值判成八條。介面與 bg.mjs 的 evaluate() 相同，方便呼叫端共用。 */
-export function evaluatePaper(shots, opts = {}) {
-  const bgOnly = !opts.content;
+export function evaluatePaper(shots) {
   const m = shots[0];
   const rows = [];
   const add = (id, name, pass, detail, skip) =>
@@ -169,11 +165,11 @@ export function evaluatePaper(shots, opts = {}) {
   }
 
   // ③ 三條面積帶，門檻是「與繪製基色 #f0e8da 的距離」，數字未動。
-  add(3, `明度面積（距基色 <32 ≥84% · ≥48 <4% · ≥80 <0.15%）`, bgOnly &&
+  add(3, `明度面積（距基色 <32 ≥84% · ≥48 <4% · ≥80 <0.15%）`,
         m.paperNearPct >= 84 && m.paperMidPct < 4 && m.paperFarPct < 0.15,
       `<32 ${m.paperNearPct.toFixed(1)}% · ≥48 ${m.paperMidPct.toFixed(2)}% · ` +
       `≥80 ${m.paperFarPct.toFixed(3)}%（基色 luma ${B.toFixed(1)}，` +
-      `最暗像素 ${m.paperMin.toFixed(1)}，僅供參考）`, !bgOnly);
+      `最暗像素 ${m.paperMin.toFixed(1)}，僅供參考）`);
 
   // ④ 顆粒帶寬 6–14 原值不動；另加「合成後仍落在紙張色的明度帶內」——
   //    那是暗色「底色最終呈現 luma 8–16」的鏡像，帶界取自三個紙張色本身。
@@ -221,22 +217,15 @@ export function evaluatePaper(shots, opts = {}) {
   const hueOK = m.paperHueBadPct < 1;
   const satInBand = m.paperSatMean >= SAT_BAND[0] && m.paperSatMean <= SAT_BAND[1];
   add(7, `色相落在 ${HUE_BAND[0].toFixed(1)}–${HUE_BAND[1].toFixed(1)}°`,
-      bgOnly && hueOK,
+      hueOK,
       `chroma ≥12 的像素 ${m.paperHueOK + m.paperHueBad} 個 · 色相違規 ` +
       `${m.paperHueBad}（${m.paperHueBadPct.toFixed(2)}%）· 飽和度均值 ` +
       `${m.paperSatMean.toFixed(4)}（調色盤紙張色 ` +
       `${SAT_BAND[0].toFixed(3)}–${SAT_BAND[1].toFixed(3)}，` +
-      `${satInBand ? '在帶內' : '在帶外'}，僅供參考 —— 逐像素判它是在量捨入）`, !bgOnly);
+      `${satInBand ? '在帶內' : '在帶外'}，僅供參考 —— 逐像素判它是在量捨入）`);
 
   // ⑧ 上限變下限：正文欄不得掉離基色超過 20，欄內極差仍是 8。
-  const tier = String(opts.tier ?? 'c').toLowerCase();
   const colFloor = m.columnMax - m.columnRange;      // p1
-  if (tier !== 'c' && !m.columnExplicit) {
-    add(8, '正文欄低頻明度', true,
-        `${tier.toUpperCase()} 級且未指定 --column，不適用。參考值 p1 ${colFloor.toFixed(1)}`, true);
-    return rows;
-  }
-
   const rangeApplies = m.columnIsNarrow;
   const dist = B - colFloor;
   add(8, `正文欄低頻距基色 ≤ ${COL_D}${rangeApplies ? ` 且 p99−p1 ≤ ${COL_RANGE}` : '（欄佔滿寬，極差不適用）'}`,

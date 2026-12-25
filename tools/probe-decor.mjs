@@ -71,7 +71,8 @@ const args = process.argv.slice(2);
 const runNeg = args.includes('--neg');
 const keepShot = args.includes('--keep-shot');
 
-const { evalJSON, runScript, cdp, openViewType, keepFramesAlive } = makeCli();
+const { evalJSON, runScript, cdp, capture, openViewType, keepFramesAlive,
+        restoreActiveLeaf } = makeCli();
 
 // 截圖會等一個畫格，而畫面靜止時那個畫格永遠不會來 —— 完整成因與
 // 試錯記錄在 lib/obs.mjs 的 keepFramesAlive()。這一支尤其容易踩到：
@@ -199,8 +200,6 @@ function readDecor() {
         shape: arcBg === "none" ? null
              : /radial-gradient/.test(arcBg) ? "arc"
              : /linear-gradient/.test(arcBg) ? "line" : "?",
-        arcBg:  arcBg.slice(0, 160),
-        dustBg: dustBg.slice(0, 90),
       },
       targets: { viewContent: !!vc },
     });
@@ -232,14 +231,6 @@ function geometry() {
 // ══════════════════════════════════════════════════════════════
 // 像素工具
 // ══════════════════════════════════════════════════════════════
-
-// 截圖前必須先開 keepFramesAlive()，見 lib/obs.mjs。
-function capture() {
-  const out = cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-  const m = out.match(/"data"\s*:\s*"([A-Za-z0-9+/=\\\s]+)"/);
-  if (!m) throw new Error(`captureScreenshot 沒有回傳 data：${out.slice(0, 200)}`);
-  return Buffer.from(m[1].replace(/\s/g, ''), 'base64');
-}
 
 /** 作用中窗格的矩形與視窗尺寸（CSS px）。 */
 function activeRect() {
@@ -514,18 +505,6 @@ function withView(type, fn) {
     if (!v.matched) { console.log(`  ⚠ 要求 ${type}，實際開出 ${v.type} —— 這格沒驗到`); return null; }
     return fn();
   } finally { v.close(); }
-}
-
-/** 把作用中窗格還給 markdown。不還原的話 probe-type 會量到欄寬 0px。 */
-function restoreActiveLeaf() {
-  try {
-    evalJSON(
-      "JSON.stringify((()=>{const r=document.querySelector('.mod-root');" +
-      "const ls=app.workspace.getLeavesOfType('markdown').filter(l=>r&&r.contains(l.containerEl));" +
-      "if(ls.length)app.workspace.setActiveLeaf(ls[0],{focus:true});" +
-      "return{restored:ls.length>0};})())");
-    sleep(400);
-  } catch (e) { console.error(`⚠ 作用中窗格未還原：${e.message}`); }
 }
 
 /** 注入／移除高特異性的覆寫，供負向測試用。 */

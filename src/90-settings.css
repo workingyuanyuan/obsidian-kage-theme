@@ -159,7 +159,7 @@ settings:
 */
 
 /* class-select 把選項的 value 當成 class 掛到 body 上，
-   所以三個級別各寫一條規則，把 class 翻譯回基準值。
+   所以 A、B 兩級各寫一條規則，把 class 翻譯回基準值；C 級就是 body 的預設值。
    數值取自 PLAN.md 決策 7。
 
    只改 --kage-leak-base-*，不動 --kage-leak-scale —— 視窗寬的降階排程
@@ -172,9 +172,4 @@ body.kage-tier-a {
 body.kage-tier-b {
   --kage-leak-base-a: 15%;
   --kage-leak-base-b: 12%;
-}
-
-body.kage-tier-c {
-  --kage-leak-base-a: 10%;
-  --kage-leak-base-b: 8%;
 }

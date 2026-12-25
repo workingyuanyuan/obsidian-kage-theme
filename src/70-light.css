@@ -84,10 +84,10 @@
   --kage-hairline:      rgb(124 65 32 / 11%);
   --kage-tint-hover:    rgb(124 65 32 / 4%);
 
-  /* 泛黃梯度的染色源。對應暗色的 --kage-leak-rgb 255 114 29。
+  /* 泛黃梯度的染色源，覆寫暗色的 --kage-leak-rgb 255 114 29。
      值是 --kage-paper-letter #d8c8aa —— PLAN.md 決策 3 把紙張的
      梯度端點定為 #f0e8da → #d8c8aa，這是那條線的另一端。 */
-  --kage-stain-rgb: 216 200 170;
+  --kage-leak-rgb: 216 200 170;
 }
 
 /* ── 第 1 層：繪製基色 ──
@@ -123,21 +123,10 @@
      顏色  rgb(255 114 29) → rgb(216 200 170)
      混合  screen（往亮處加） → multiply（往暗處減）
    核心一樣錨在畫面之外，畫面內只看得到衰減尾端 ——
-   於是中央最亮、邊緣最暗，正好是暗色構圖的鏡像。 */
+   於是中央最亮、邊緣最暗，正好是暗色構圖的鏡像。
+   幾何寫在 10-background.css（兩式共用），這裡只放差別。 */
 .theme-light .app-container::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
   background-color: var(--kage-paper-light);
-  background-image:
-    radial-gradient(ellipse var(--kage-leak-r-a) 90% at 104% 50%,
-                    rgb(var(--kage-stain-rgb) / var(--kage-leak-a)) 0%,
-                    rgb(var(--kage-stain-rgb) / 0%) 100%),
-    radial-gradient(ellipse var(--kage-leak-r-b) 70% at -6% 88%,
-                    rgb(var(--kage-stain-rgb) / var(--kage-leak-b)) 0%,
-                    rgb(var(--kage-stain-rgb) / 0%) 100%);
   background-blend-mode: multiply;
 }
 
@@ -156,27 +145,9 @@
 
    mix-blend-mode 而非 background-blend-mode：顆粒與泛黃在不同元素上，
    跨元素只能用 mix-blend-mode。它遇到任何建立堆疊脈絡的祖先就會失效
-   且不報錯 —— tools/probe-light.mjs 會直接量合成後的像素，
-   失效時第 4 條的 SD 會掉到 0.x，藏不住。 */
+   且不報錯。 */
 .theme-light .app-container::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: var(--kage-grain-opacity);
-  background-image: var(--kage-grain-url);
-  background-size: var(--kage-grain-size) var(--kage-grain-size);
   mix-blend-mode: multiply;
-}
-
-/* ── 強調色：被 .theme-light 遮蔽的那三個 ──
-   成因與 30-components.css 的 .theme-dark 區塊完全相同：app.css 對
-   .theme-light 也宣告了同一組變數，特異性贏過主題寫在 body 的覆寫。 */
-.theme-light {
-  --text-accent: var(--kage-text-accent);
-  --interactive-accent: var(--kage-accent-primary);
-  --interactive-accent-hover: var(--kage-accent-hover);
 }
 
 /* ── 文字階層 ──

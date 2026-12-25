@@ -47,25 +47,6 @@
    **實際驗證補償措施存在**（該元素必須真的有 underline），
    否則照樣算違規。見 probe-comp.mjs 的 DEVIATIONS。
 
-   ── 這裡曾經錯了兩次，方向相反 ──
-
-   第一次把連結改成米白，理由寫的是「實測連結 4.92:1，但正文欄會滑過
-   漏光區，而漏光區只剩 2.85:1」。**那兩個數字不是同一個顏色**：4.92 是
-   實測到的 #c4663e，2.85 是規格表裡 #a95d35 的值。拿 A 色的實測值去接
-   B 色的規格值，湊出一個對誰都不成立的結論。而且「正文欄會滑過漏光區」
-   是憑空寫的 —— Phase 2 第 8 條就是為了保證它不會。
-
-   第二次發現那個憑空假設之後，改成了 #db6f39（5.87:1）。數字是真的，
-   但**規格從沒授權這個用法**：§5.7 寫死 --color-link: #a95d35、
-   --color-link-hover: #db6f39，指南 §4 的狀態序列也明文「Default
-   #A95D35 → Hover #DB6F39，此順序適用於按鈕、**連結**、頁籤…」。
-   我把 Hover 的色搬去當 Default，等於把整條狀態序列往上挪一階，
-   然後引「§2.2 例外 3」當依據 —— 而例外 3 講的是 **Active 不得落到
-   pressed**，跟 Default 無關。是為了讓自己的選擇看起來有出處而挑的條文。
-
-   共同的病根：**先有結論，再去規格裡找像是支持它的句子**。
-   正確的順序是先把條款讀完整（含條件句的前提），再看數字。
-
 
 
    ── 為什麼不覆寫 --accent-h/s/l ──
@@ -149,14 +130,8 @@ body {
   --link-unresolved-decoration-style: dashed;
   --link-unresolved-decoration-color: var(--kage-fg-muted);
 
-  /* ── 強調色（決策 8：忽略使用者的色相環設定）──
-     這四行有三行**在深色模式下是無效的**，真正生效的複本在本區塊下方的
-     .theme-dark 裡。留著是因為淺色模式（Phase 8）還會用到，而且拿掉會讓
-     「這裡為什麼沒有 --text-accent」變成一個沒有答案的問題。 */
-  --text-accent: var(--kage-text-accent);
+  /* ── 強調色（決策 8：忽略使用者的色相環設定）── */
   --text-accent-hover: var(--kage-text-accent-hover);
-  --interactive-accent: var(--kage-accent-primary);
-  --interactive-accent-hover: var(--kage-accent-hover);
   --background-modifier-border: var(--kage-border);
   --background-modifier-border-hover: var(--kage-border-accent);
   --background-modifier-border-focus: var(--kage-focus-ring);
@@ -227,15 +202,11 @@ body {
    ── 範圍 ──
    實測比對「主題在 body 宣告的 163 個變數」與「Obsidian 在 .theme-dark
    宣告的 56 個變數」，交集恰好是下面這三個，沒有其他。
-   （tmp 的探勘腳本已刪；重驗方式是把兩份清單取交集。）
+   （tmp 的探勘腳本已刪；重驗方式是把兩份清單取交集。） */
 
-   ── 淺色模式 ──
-   app.css 對 .theme-light 也有同一組宣告，所以 Phase 8 會撞到一模一樣的
-   問題。這裡**不預先寫 .theme-light** —— 淺色模式的強調色該用
-   #a95d35 還是 §5.3 指定給淺色表面的 #7c4120，是 Phase 8 的決定，
-   不該由這裡替它決定。 */
-
-.theme-dark {
+/* app.css 對 .theme-light 也宣告了同一組變數，所以兩式都要寫。 */
+.theme-dark,
+.theme-light {
   --text-accent: var(--kage-text-accent);
   --interactive-accent: var(--kage-accent-primary);
   --interactive-accent-hover: var(--kage-accent-hover);

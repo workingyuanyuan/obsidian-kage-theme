@@ -150,6 +150,14 @@ export function makeCli(obsidian = resolveObsidian()) {
     return cli(...argv);
   };
 
+  /** 截圖成 PNG buffer。先開 keepFramesAlive()，理由見上。 */
+  const capture = () => {
+    const out = cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    const m = out.match(/"data"\s*:\s*"([A-Za-z0-9+/=\\\s]+)"/);
+    if (!m) throw new Error(`captureScreenshot 沒有回傳 data：${out.slice(0, 200)}`);
+    return Buffer.from(m[1].replace(/\s/g, ''), 'base64');
+  };
+
   /**
    * 確保主文區有一個開著 markdown 的窗格，量測用。
    *
@@ -228,7 +236,7 @@ export function makeCli(obsidian = resolveObsidian()) {
   const setLeafCount = (n, waitMs = 900) => {
     const before = paneCount();
 
-    if (n === before) return { changed: false, restore: () => {} };
+    if (n === before) return { restore: () => {} };
     if (n < before) {
       throw new Error(
         `setLeafCount(${n}) 不支援縮減：目前有 ${before} 個窗格。` +
@@ -259,8 +267,6 @@ export function makeCli(obsidian = resolveObsidian()) {
     }
 
     return {
-      changed: true,
-      actual: after,
       restore: () => {
         try {
           evalJSON('(()=>{const a=window.__kageSplitLeaves||[];' +
@@ -336,8 +342,21 @@ export function makeCli(obsidian = resolveObsidian()) {
     return r;
   };
 
-  return { cli, evalRaw, evalJSON, runScript, cdp, keepFramesAlive,
-           ensureMarkdownLeaf, paneCount, setLeafCount, scrollTo, openViewType };
+  /** 把作用中窗格還給 markdown。不還原的話 probe-type 會量到欄寬 0px。 */
+  const restoreActiveLeaf = () => {
+    try {
+      evalJSON(
+        "JSON.stringify((()=>{const r=document.querySelector('.mod-root');" +
+        "const ls=app.workspace.getLeavesOfType('markdown').filter(l=>r&&r.contains(l.containerEl));" +
+        "if(ls.length)app.workspace.setActiveLeaf(ls[0],{focus:true});" +
+        "return{restored:ls.length>0};})())");
+      sleep(400);
+    } catch (e) { console.error(`⚠ 作用中窗格未還原：${e.message}`); }
+  };
+
+  return { cli, evalRaw, evalJSON, runScript, cdp, capture, keepFramesAlive,
+           ensureMarkdownLeaf, paneCount, setLeafCount, scrollTo, openViewType,
+           restoreActiveLeaf };
 
 }
 

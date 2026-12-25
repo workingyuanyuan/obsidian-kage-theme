@@ -21,9 +21,8 @@ catch { console.log('– snippet 已是停用狀態'); }
 try { cdp('Emulation.clearDeviceMetricsOverride'); console.log('✓ 視窗覆寫已清除'); }
 catch (e) { console.error(`⚠ 清除視窗覆寫失敗：${e.message}`); }
 
-// 單一 leaf 的 handle。__kageSplitLeaf 是舊版 setLeafCount 留下的名字，
-// 保留在清單裡 —— 中斷發生在升級之前的話，那個變數還躺在使用者的 window 上。
-const HANDLES = ['__kageSplitLeaf', '__kageProbeLeaf', '__kageViewLeaf'];
+// 單一 leaf 的 handle。
+const HANDLES = ['__kageProbeLeaf', '__kageViewLeaf'];
 // 陣列型的 handle（setLeafCount 支援 3+ 窗格後改存陣列）。
 const ARRAYS = ['__kageSplitLeaves'];
 

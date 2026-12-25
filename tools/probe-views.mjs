@@ -59,13 +59,15 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeCli, sleep } from './lib/obs.mjs';
 import { decodePNG } from './lib/png.mjs';
+import { hsv } from './lib/paper.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const runNeg = args.includes('--neg');
 const keepShot = args.includes('--keep-shot');
 
-const { evalJSON, runScript, cdp, openViewType, keepFramesAlive } = makeCli();
+const { evalJSON, runScript, cdp, capture, openViewType, keepFramesAlive,
+        restoreActiveLeaf } = makeCli();
 
 // 截圖會等一個畫格，而畫面靜止時那個畫格永遠不會來 —— 完整成因與
 // 試錯記錄在 lib/obs.mjs 的 keepFramesAlive()。這一支尤其容易踩到：
@@ -92,44 +94,6 @@ const BANDS = [[18, 30], [180, 192]];
 //（graph 最小的節點在 DPR 1.5 下也有數百個實體像素），
 // 又大到吃得掉模擬抖動。負向測試每次都會確認前半仍然成立。
 const SOLID_MIN = 8;
-
-// ── 已登記的既有偏離 ──
-//
-// 判準是「顏色必須出自調色盤」。#8a7d6d 不在調色盤裡 —— 它是
-// 30-components.css 直接寫死的 --text-faint 十六進位字面量，不是
-// 任何 --kage-* token，而且 kage-visual-kit 的 tokens.json 裡也查無此色。
-//
-// 它是 Phase 4 的既有決定，不是 Phase 6 引入的：40-chrome.css 有一整段
-// 在講它（對比 3.83:1、chrome 全層禁止拿它當文字色、以及「改那個變數
-// 會波及正文層，而 Phase 3/4 的驗收建立在既有值上」）。
-//
-// 因此這裡**登記而不修改**：Phase 6 無權推翻另一個階段寫明理由的決定，
-// 但也不該讓它從關卡下溜過去而不留痕跡。報表上它是 ⚠ 不是 ✓。
-//
-// 要清掉它有兩條路，都不屬本階段：把它換成 --kage-text-muted-on-dark
-// （會讓 faint 與 muted 失去層級差），或正式把它收進 tokens 並在
-// kit 的 tokens.json 立案（等於替設計語言新增一個色）。
-const DEVIATIONS = [
-  {
-    hex: '#8a7d6d',
-    why: '30-components.css 的 --text-faint 字面量；來歷與取捨見 40-chrome.css 檔尾',
-    scope: 'Phase 4 既有決定，非本階段引入',
-  },
-];
-const isDeviation = (hex) => DEVIATIONS.find(d => d.hex === String(hex).toLowerCase());
-
-// ── node 端的色彩工具（與探針內的同式，兩邊都要用）──
-const hueOf = (r, g, b) => {
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-  if (d < 1e-9) return { h: null, chroma: 0 };
-  let h;
-  if (mx === r) h = 60 * (((g - b) / d) % 6);
-  else if (mx === g) h = 60 * ((b - r) / d + 2);
-  else h = 60 * ((r - g) / d + 4);
-  if (h < 0) h += 360;
-  return { h, chroma: d };
-};
-const inBands = (h) => h === null || BANDS.some(([a, b]) => h >= a && h <= b);
 
 
 
@@ -425,14 +389,6 @@ function allowedHueIntervals(paletteHues) {
   return merged;
 }
 
-// 截圖前必須先開 keepFramesAlive()，見 lib/obs.mjs。
-function capture() {
-  const out = cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-  const m = out.match(/"data"\s*:\s*"([A-Za-z0-9+/=\\\s]+)"/);
-  if (!m) throw new Error(`captureScreenshot 沒有回傳 data：${out.slice(0, 200)}`);
-  return Buffer.from(m[1].replace(/\s/g, ''), 'base64');
-}
-
 /** 取作用中窗格的矩形與調色盤色相，供像素稽核用。 */
 function graphGeom() {
   return runScript(`
@@ -531,7 +487,7 @@ function auditGraphPixels(tag) {
       const i = ((y0 + y) * img.width + (x0 + x)) * ch;
       const r = img.data[i], gg = img.data[i + 1], b = img.data[i + 2];
       total++;
-      const { h: hue, chroma } = hueOf(r, gg, b);
+      const { hue, chroma } = hsv([r, gg, b]);
       if (chroma < CHROMA_MIN) continue;
       chromatic++;
       if (ok(hue)) continue;
@@ -672,7 +628,6 @@ function withFileView(kind, fn) {
         const old = app.vault.getAbstractFileByPath(p);
         if (old) await app.vault.delete(old);
         f = await app.vault.create(p, body);
-        window.__kageTmpFile = p;
       }
       const l = app.workspace.getLeaf("tab");
       window.__kageFileLeaf = l;
@@ -731,7 +686,6 @@ function withFileView(kind, fn) {
   const out = (o) => require("fs").writeFileSync(__OUT__, JSON.stringify(o), "utf8");
   const l = window.__kageFileLeaf; delete window.__kageFileLeaf;
   try { if (l) l.detach(); } catch (e) { /* 已經不在了，不影響刪檔 */ }
-  delete window.__kageTmpFile;
   out({ ok: 1 });
 })();`);
       sleep(1200);                    // 等 detach 觸發的存檔落地
@@ -758,18 +712,6 @@ function withFileView(kind, fn) {
       }
     } catch (e) { console.error(`⚠ ${kind} 臨時檔未清除：${e.message}`); }
   }
-}
-
-/** 把作用中窗格還給 markdown。不還原的話，下一個探針（probe-type）
- *  會量到欄寬 0px，而那看起來像排印壞了。 */
-function restoreActiveLeaf() {
-  try {
-    evalJSON(
-      "JSON.stringify((()=>{const r=document.querySelector('.mod-root');" +
-      "const ls=app.workspace.getLeavesOfType('markdown').filter(l=>r&&r.contains(l.containerEl));" +
-      "if(ls.length)app.workspace.setActiveLeaf(ls[0],{focus:true});" +
-      "return{restored:ls.length>0};})())");
-  } catch (e) { console.error(`⚠ 作用中窗格未還原：${e.message}`); }
 }
 
 
@@ -833,10 +775,8 @@ for (const type of ['canvas', 'bases']) {
   const R = withFileView(type, () => auditDom(type));
   if (!R) continue;
   if (!R.ok) { console.log(`  ${type}：✗ ${R.reason}`); failed = true; continue; }
-  const v = R.findings.filter(f => f.verdict === 'violation' && !isDeviation(f.hex));
-  const dev = R.findings.filter(f => f.verdict === 'violation' && isDeviation(f.hex));
-  console.log(`\n  ${type}（掃 ${R.elements} 個元素）：違規 ${v.length} 種` +
-    `${dev.length ? `，已登記偏離 ${dev.length} 種` : ''}`);
+  const v = R.findings.filter(f => f.verdict === 'violation');
+  console.log(`\n  ${type}（掃 ${R.elements} 個元素）：違規 ${v.length} 種`);
   if (type === 'canvas') {
     console.log(`  節點 ${R.nodes} 個（其中上色 ${R.themed} 個）` +
       `${R.themed >= 6 ? '' : ' ← 少於 6，六個使用者色沒驗全'}`);
@@ -846,12 +786,10 @@ for (const type of ['canvas', 'bases']) {
     }
   }
   for (const f of R.findings) {
-    const d = isDeviation(f.hex);
-    const mark = f.verdict !== 'violation' ? '·' : d ? '⚠' : '✗';
+    const mark = f.verdict !== 'violation' ? '·' : '✗';
     console.log(`  ${mark} ${pad(f.prop, 18)}${pad(f.hex, 10)}` +
       `色相 ${padS(f.h ?? '—', 6)}°  ×${padS(f.count, 4)}  <${f.tag}> .${f.cls || '(無)'}`);
     console.log(`      原始值 ${f.raw}`);
-    if (d) console.log(`      已登記：${d.why}（${d.scope}）`);
   }
   if (!R.findings.length) console.log('    ✓ 沒有調色盤以外的有彩色');
   if (v.length) failed = true;
@@ -932,7 +870,7 @@ if (runNeg) {
     // 先前把六個暖色節點誤報成藍色的那條路。
     const B2 = withFileView('canvas', () => auditDom('canvas'));
     if (B2 && B2.ok) {
-      const hit = B2.findings.filter(f => f.verdict === 'violation' && !isDeviation(f.hex));
+      const hit = B2.findings.filter(f => f.verdict === 'violation');
       const caughtB = hit.length > 0;
       console.log(`  B DOM 稽核：${caughtB ? '✓ 抓到' : '✗ 沒抓到'}` +
         `（違規 ${hit.length} 種${hit.length ? '，例如 ' + hit[0].hex + ' 色相 ' + hit[0].h + '°' : ''}）`);
