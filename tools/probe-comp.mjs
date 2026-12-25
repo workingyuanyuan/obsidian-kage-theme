@@ -202,11 +202,7 @@ const SCAN = `
         fontSize: +parseFloat(cs.fontSize).toFixed(2),
         fontWeight: cs.fontWeight,
         color: fg ? hex(fg) : null,
-        rawColor: cs.color,
         bg: hex(bg),
-        rawBg: cs.backgroundColor,
-        borderColor: cs.borderLeftColor,
-        borderWidth: cs.borderLeftWidth,
         contrast: fg ? +ratio(fg, bg).toFixed(2) : null,
       };
     };
@@ -251,13 +247,10 @@ const SCAN = `
     // data-callout 屬性真的在 DOM 上，且每型拿得到自己的色。
     R.callouts = [...host.querySelectorAll(".callout")].map(el => {
       const cs = getComputedStyle(el);
-      const t = el.querySelector(".callout-title");
       return {
         type: el.getAttribute("data-callout"),
         bg: cs.backgroundColor,
-        borderLeft: cs.borderLeftColor + " / " + cs.borderLeftWidth,
         radius: cs.borderRadius,
-        titleColor: t ? getComputedStyle(t).color : null,
         // Obsidian 用 --callout-color 傳 RGB 三元組給每一型。
         calloutColor: cs.getPropertyValue("--callout-color").trim(),
       };
@@ -294,7 +287,6 @@ const SCAN = `
     const DEVIATIONS = [
       {
         hex: "#a95d35",
-        ratio: 3.98,
         why: "指南 §5.7 --color-link；§4 狀態序列明文適用於連結",
         // §2.2「文字按鈕須搭配底線、箭頭或幾何符號，不依賴色彩單獨傳達」
         needs: "underline",
