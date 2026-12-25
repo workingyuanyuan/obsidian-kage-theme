@@ -93,31 +93,6 @@ const BANDS = [[18, 30], [180, 192]];
 // 又大到吃得掉模擬抖動。負向測試每次都會確認前半仍然成立。
 const SOLID_MIN = 8;
 
-// ── 已登記的既有偏離 ──
-//
-// 判準是「顏色必須出自調色盤」。#8a7d6d 不在調色盤裡 —— 它是
-// 30-components.css 直接寫死的 --text-faint 十六進位字面量，不是
-// 任何 --kage-* token，而且 kage-visual-kit 的 tokens.json 裡也查無此色。
-//
-// 它是 Phase 4 的既有決定，不是 Phase 6 引入的：40-chrome.css 有一整段
-// 在講它（對比 3.83:1、chrome 全層禁止拿它當文字色、以及「改那個變數
-// 會波及正文層，而 Phase 3/4 的驗收建立在既有值上」）。
-//
-// 因此這裡**登記而不修改**：Phase 6 無權推翻另一個階段寫明理由的決定，
-// 但也不該讓它從關卡下溜過去而不留痕跡。報表上它是 ⚠ 不是 ✓。
-//
-// 要清掉它有兩條路，都不屬本階段：把它換成 --kage-text-muted-on-dark
-// （會讓 faint 與 muted 失去層級差），或正式把它收進 tokens 並在
-// kit 的 tokens.json 立案（等於替設計語言新增一個色）。
-const DEVIATIONS = [
-  {
-    hex: '#8a7d6d',
-    why: '30-components.css 的 --text-faint 字面量；來歷與取捨見 40-chrome.css 檔尾',
-    scope: 'Phase 4 既有決定，非本階段引入',
-  },
-];
-const isDeviation = (hex) => DEVIATIONS.find(d => d.hex === String(hex).toLowerCase());
-
 // ── node 端的色彩工具（與探針內的同式，兩邊都要用）──
 const hueOf = (r, g, b) => {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
@@ -831,10 +806,8 @@ for (const type of ['canvas', 'bases']) {
   const R = withFileView(type, () => auditDom(type));
   if (!R) continue;
   if (!R.ok) { console.log(`  ${type}：✗ ${R.reason}`); failed = true; continue; }
-  const v = R.findings.filter(f => f.verdict === 'violation' && !isDeviation(f.hex));
-  const dev = R.findings.filter(f => f.verdict === 'violation' && isDeviation(f.hex));
-  console.log(`\n  ${type}（掃 ${R.elements} 個元素）：違規 ${v.length} 種` +
-    `${dev.length ? `，已登記偏離 ${dev.length} 種` : ''}`);
+  const v = R.findings.filter(f => f.verdict === 'violation');
+  console.log(`\n  ${type}（掃 ${R.elements} 個元素）：違規 ${v.length} 種`);
   if (type === 'canvas') {
     console.log(`  節點 ${R.nodes} 個（其中上色 ${R.themed} 個）` +
       `${R.themed >= 6 ? '' : ' ← 少於 6，六個使用者色沒驗全'}`);
@@ -844,12 +817,10 @@ for (const type of ['canvas', 'bases']) {
     }
   }
   for (const f of R.findings) {
-    const d = isDeviation(f.hex);
-    const mark = f.verdict !== 'violation' ? '·' : d ? '⚠' : '✗';
+    const mark = f.verdict !== 'violation' ? '·' : '✗';
     console.log(`  ${mark} ${pad(f.prop, 18)}${pad(f.hex, 10)}` +
       `色相 ${padS(f.h ?? '—', 6)}°  ×${padS(f.count, 4)}  <${f.tag}> .${f.cls || '(無)'}`);
     console.log(`      原始值 ${f.raw}`);
-    if (d) console.log(`      已登記：${d.why}（${d.scope}）`);
   }
   if (!R.findings.length) console.log('    ✓ 沒有調色盤以外的有彩色');
   if (v.length) failed = true;
@@ -930,7 +901,7 @@ if (runNeg) {
     // 先前把六個暖色節點誤報成藍色的那條路。
     const B2 = withFileView('canvas', () => auditDom('canvas'));
     if (B2 && B2.ok) {
-      const hit = B2.findings.filter(f => f.verdict === 'violation' && !isDeviation(f.hex));
+      const hit = B2.findings.filter(f => f.verdict === 'violation');
       const caughtB = hit.length > 0;
       console.log(`  B DOM 稽核：${caughtB ? '✓ 抓到' : '✗ 沒抓到'}` +
         `（違規 ${hit.length} 種${hit.length ? '，例如 ' + hit[0].hex + ' 色相 ' + hit[0].h + '°' : ''}）`);
