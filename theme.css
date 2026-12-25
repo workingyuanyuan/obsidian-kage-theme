@@ -811,7 +811,6 @@ button[aria-disabled="true"] {
   color: var(--kage-fg-muted);
   font-family: var(--kage-sans);
   font-size: 13px;
-  letter-spacing: 0.05em;
 }
 
 .workspace-tab-header:hover {
@@ -891,7 +890,6 @@ button[aria-disabled="true"] {
 }
 
 .view-header-title {
-  font-family: var(--kage-sans);
   color: var(--kage-fg-muted);
   font-weight: 600;
 }
@@ -905,9 +903,7 @@ button[aria-disabled="true"] {
   background-color: transparent;
   border-top: 1px solid var(--kage-border);
   color: var(--kage-fg-muted);
-  font-family: var(--kage-sans);
   font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 
 .status-bar-item {
@@ -1103,13 +1099,11 @@ button[aria-disabled="true"] {
 
 .setting-item-name {
   color: var(--kage-fg);
-  font-family: var(--kage-sans);
   font-weight: 600;
 }
 
 .setting-item-description {
   color: var(--kage-fg-muted);
-  font-family: var(--kage-sans);
   font-size: 13px;
 }
 
