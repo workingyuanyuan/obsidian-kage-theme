@@ -34,7 +34,7 @@
 //
 // 用法：node tools/probe-comp.mjs
 
-import { makeCli } from './lib/obs.mjs';
+import { makeCli, sleep } from './lib/obs.mjs';
 
 const { runScript, evalJSON } = makeCli();
 
@@ -91,7 +91,6 @@ evalJSON(
 );
 console.log(`臨時筆記   ${REL}（量完自動刪除）`);
 
-const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 sleep(3000);
 
 // 探針必須同步 —— runScript 觸發後立刻讀結果檔，不等 Promise。
