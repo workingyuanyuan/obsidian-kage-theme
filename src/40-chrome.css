@@ -394,7 +394,10 @@
 .canvas-submenu::after,
 .theme-dark .canvas-card-menu::after,
 .graph-controls.is-close::after,
-.modal::after {
+.modal::after,
+.bases-thead::after,
+.bases-table-footer::after,
+.graph-color-group.drag-ghost::after {
   content: "";
   position: absolute;
   inset: 0;
