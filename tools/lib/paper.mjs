@@ -48,7 +48,7 @@ const PAPERS = [[240, 232, 218], [232, 223, 207], [216, 200, 170]];
 const luma709 = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 /** HSV 的色相與飽和度。d 為彩度（0–255）。 */
-function hsv([r, g, b]) {
+export function hsv([r, g, b]) {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
   if (d === 0) return { hue: null, sat: 0, chroma: 0 };
   let hue;

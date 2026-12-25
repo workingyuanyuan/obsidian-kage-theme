@@ -59,6 +59,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeCli, sleep } from './lib/obs.mjs';
 import { decodePNG } from './lib/png.mjs';
+import { hsv } from './lib/paper.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -92,19 +93,6 @@ const BANDS = [[18, 30], [180, 192]];
 //（graph 最小的節點在 DPR 1.5 下也有數百個實體像素），
 // 又大到吃得掉模擬抖動。負向測試每次都會確認前半仍然成立。
 const SOLID_MIN = 8;
-
-// ── node 端的色彩工具（與探針內的同式，兩邊都要用）──
-const hueOf = (r, g, b) => {
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-  if (d < 1e-9) return { h: null, chroma: 0 };
-  let h;
-  if (mx === r) h = 60 * (((g - b) / d) % 6);
-  else if (mx === g) h = 60 * ((b - r) / d + 2);
-  else h = 60 * ((r - g) / d + 4);
-  if (h < 0) h += 360;
-  return { h, chroma: d };
-};
-const inBands = (h) => h === null || BANDS.some(([a, b]) => h >= a && h <= b);
 
 
 
@@ -506,7 +494,7 @@ function auditGraphPixels(tag) {
       const i = ((y0 + y) * img.width + (x0 + x)) * ch;
       const r = img.data[i], gg = img.data[i + 1], b = img.data[i + 2];
       total++;
-      const { h: hue, chroma } = hueOf(r, gg, b);
+      const { hue, chroma } = hsv([r, gg, b]);
       if (chroma < CHROMA_MIN) continue;
       chromatic++;
       if (ok(hue)) continue;
