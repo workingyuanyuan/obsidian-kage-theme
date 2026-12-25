@@ -672,7 +672,6 @@ function withFileView(kind, fn) {
         const old = app.vault.getAbstractFileByPath(p);
         if (old) await app.vault.delete(old);
         f = await app.vault.create(p, body);
-        window.__kageTmpFile = p;
       }
       const l = app.workspace.getLeaf("tab");
       window.__kageFileLeaf = l;
@@ -731,7 +730,6 @@ function withFileView(kind, fn) {
   const out = (o) => require("fs").writeFileSync(__OUT__, JSON.stringify(o), "utf8");
   const l = window.__kageFileLeaf; delete window.__kageFileLeaf;
   try { if (l) l.detach(); } catch (e) { /* 已經不在了，不影響刪檔 */ }
-  delete window.__kageTmpFile;
   out({ ok: 1 });
 })();`);
       sleep(1200);                    // 等 detach 觸發的存檔落地
