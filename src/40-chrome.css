@@ -37,7 +37,7 @@
 
       chrome 全層絕不使用 --kage-text-faint 於任何文字；探針另在側欄抓到
       .nav-file-tag / .tree-item-flair / .search-empty-state / .tree-item-inner
-      四個仍吃 --text-faint 的鉤子，已於檔尾一併改掉。
+      四個吃 --text-faint 的鉤子，由 30-components.css 把該變數併回 --kage-fg-muted 解決。
 
 
    ④ 側欄與 modal 的顆粒層錨定：
@@ -611,22 +611,3 @@
   color: var(--kage-fg);
   border-left: 2px solid var(--kage-accent-primary);
 }
-
-/* ═══ #8a7d6d（--kage-text-faint，3.83:1）的殘餘據點 ═══
-   探針在側欄 #29241e 上量到這幾個元素仍吃 Obsidian 的 --text-faint：
-   .nav-file-tag 9px、.tree-item-flair 12px、.search-empty-state 13px、
-   .tree-item-inner（「未連結但提及本筆記的檔案」）13px。
-
-   它們不是我寫的規則漏掉，而是**變數源頭在別處** —— Obsidian 的 --text-faint
-   本身就是 #8a7d6d。改那個變數會波及正文層（Phase 3/4 的驗收建立在既有值上），
-   所以只在 chrome 的範圍內把這幾個鉤子改掉。
-
-   9px 的 .nav-file-tag 另有一個問題：它比 §3.3 的最小字級還小，
-   但那是 Obsidian 的既有版式，不在本階段的改動範圍 —— 只修對比。 */
-.nav-file-tag,
-.tree-item-flair,
-.search-empty-state,
-.tree-item-inner {
-  color: var(--kage-fg-muted);
-}
-

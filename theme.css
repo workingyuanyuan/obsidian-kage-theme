@@ -1075,14 +1075,6 @@ button[aria-disabled="true"] {
   border-left: 2px solid var(--kage-accent-primary);
 }
 
-.nav-file-tag,
-.tree-item-flair,
-.search-empty-state,
-.tree-item-inner {
-  color: var(--kage-fg-muted);
-}
-
-
 
 /* 50-views.css */
 
